@@ -24,7 +24,9 @@ struct Arena {
         std::memset((void*)q, 0, c * sizeof(T) + 16);
         p[n++] = q; return q;
     }
+#ifndef LV_WASM  // WASM 里由 wasm_reset 一次收回
     ~Arena() { while (n) std::free(p[--n]); }
+#endif
 };
 
 // ---- 自适应二进制算术解码 ----
@@ -169,10 +171,19 @@ static void interp_table(int k, int* idx, float* w) {
     }
 }
 
-static void vocode(const Model& M, const float* lf0, const float* env, int T, const float* ext_noise, float* pcm) {
+// 把频谱包络沿频率拉伸：a > 1 相当于声道变短。
+static void warp(float* x, float a, float* tmp) {
+    for (int k = 0; k < BINS; k++) {
+        float p = k / a; if (p > BINS - 1.001f) p = BINS - 1.001f;
+        int i = (int)p; float w = p - i; tmp[k] = x[i] * (1 - w) + x[i + 1] * w;
+    }
+    std::memcpy(x, tmp, BINS * sizeof(float));
+}
+// 声带和气流两路声音分别写进 out_h、out_n。tract 是每帧的声道长度系数，可以为空。
+static void vocode(const Model& M, const float* lf0, const float* env, int T, const float* ext_noise, const float* tract, float* out_h, float* out_n, uint32_t seed = 0x9E3779B9u) {
     Arena A; int n = T * HOP, K = M.kh + M.kn + M.kp;
     float *pul = A.get<float>(n + WIN), *noi = A.get<float>(n + WIN), *lg = A.get<float>(BINS * 2), *f0 = A.get<float>(T + 1);
-    FFT* F = A.get<FFT>(1); F->init(); Rng rng;
+    FFT* F = A.get<FFT>(1); F->init(); Rng rng; rng.x = seed;
     for (int t = 0; t < T; t++) f0[t] = 220.0f * std::exp(lf0[t]);
     f0[T] = f0[T - 1];
     double depth = 0.9 / (1 + std::exp(-(double)M.nmod[0])), off = M.nmod[1], ph0 = 0;
@@ -190,12 +201,12 @@ static void vocode(const Model& M, const float* lf0, const float* env, int T, co
     }
     int *ih = A.get<int>(BINS), *in = A.get<int>(BINS);
     float *wh = A.get<float>(BINS), *wn = A.get<float>(BINS), *gp = A.get<float>(BINS), *ex = A.get<float>(BINS), *win = A.get<float>(WIN);
-    float *re = A.get<float>(N), *im = A.get<float>(N), *xr = A.get<float>(N), *xi = A.get<float>(N), *fr = A.get<float>(K), *sf = A.get<float>(M.kp * BINS + 1);
+    float *re = A.get<float>(N), *im = A.get<float>(N), *xr = A.get<float>(N), *xi = A.get<float>(N), *yr = A.get<float>(N), *yi = A.get<float>(N), *fr = A.get<float>(K), *sf = A.get<float>(M.kp * BINS + 1);
     interp_table(M.kh, ih, wh); interp_table(M.kn, in, wn);
     for (int b = 0; b < BINS; b++) { double s = 0; for (int q = 1; q <= 16; q++) s += M.phase[q - 1] * std::sin(q * PI * b / (N / 2)) / (1 + q / 4.0); gp[b] = (float)s; }
     for (int q = 1; q <= M.kp; q++) for (int b = 0; b < BINS; b++) sf[(q - 1) * BINS + b] = (float)(std::sin(q * PI * b / (N / 2)) / (1 + q / 4.0));
     for (int i = 0; i < WIN; i++) win[i] = (float)(0.25 - 0.25 * std::cos(2 * PI * i / WIN));
-    for (int i = 0; i < n; i++) pcm[i] = 0;
+    for (int i = 0; i < n; i++) out_h[i] = out_n[i] = 0;
     for (int m = 0; m <= 2 * T; m++) {
         int i0 = m ? (m - 1) >> 1 : -1; float w = m & 1 ? 0.0f : 0.5f;
         int a = i0 < 0 ? 0 : i0 > T - 1 ? T - 1 : i0, b = i0 + 1 > T - 1 ? T - 1 : i0 + 1;
@@ -204,6 +215,10 @@ static void vocode(const Model& M, const float* lf0, const float* env, int T, co
         for (int k = 0; k < BINS; k++) {
             lh[k] = fr[ih[k]] * (1 - wh[k]) + fr[ih[k] + 1] * wh[k];
             ln[k] = fr[M.kh + in[k]] * (1 - wn[k]) + fr[M.kh + in[k] + 1] * wn[k];
+        }
+        if (tract) {
+            float al = tract[a] * (1 - w) + tract[b] * w;
+            if (al != 1.0f) { warp(lh, al, ex); warp(ln, al, ex); }
         }
         const float* fp = fr + M.kh + M.kn;
         for (int k = 0; k < BINS; k++) ex[k] = gp[k];
@@ -226,14 +241,14 @@ static void vocode(const Model& M, const float* lf0, const float* env, int T, co
             auto cl = [](float v) { return v < -14 ? -14.0f : v > 6 ? 6.0f : v; };
             float gh = std::exp(cl(lh[k])), gn = std::exp(cl(ln[k]));
             float hr = gh * std::cos(ph), hi = gh * std::sin(ph), nr = gn * std::cos(pn), ni = gn * std::sin(pn);
-            lg[k] = ar * hr - ai * hi + br * nr - bi * ni;
-            lg[BINS + k] = ar * hi + ai * hr + br * ni + bi * nr;
+            float Hr = ar * hr - ai * hi, Hi = ar * hi + ai * hr, Nr = br * nr - bi * ni, Ni = br * ni + bi * nr;
+            if (k == 0 || k == N / 2) Hi = Ni = 0;
+            // 两个实信号合并成 h + i·n 做一次逆变换；写成共轭后用正变换计算，结果是 h - i·n
+            yr[k] = (Hr - Ni) / N; yi[k] = -(Hi + Nr) / N;
+            if (k && k < N / 2) { yr[N - k] = (Hr + Ni) / N; yi[N - k] = (Hi - Nr) / N; }
         }
-        // 逆变换：对共轭谱做正变换，实部即结果
-        for (int k = 0; k < N; k++) { int q = k < BINS ? k : N - k; re[k] = lg[q] / N; im[k] = (k < BINS ? -1.0f : 1.0f) * lg[BINS + q] / N; }
-        im[0] = im[N / 2] = 0;
-        F->run(re, im);
-        for (int i = 0; i < N; i++) { int j = m * SUB - 2 * SUB + i; if (j >= 0 && j < n) pcm[j] += re[i]; }
+        F->run(yr, yi);
+        for (int i = 0; i < N; i++) { int j = m * SUB - 2 * SUB + i; if (j >= 0 && j < n) { out_h[j] += yr[i]; out_n[j] -= yi[i]; } }
     }
 }
 
@@ -297,47 +312,78 @@ static int parse(const char* s, int* ids, int* tones, int* brk) {
     return n;
 }
 
-static float* synth(const Model& M, const char* text, float speed, const float* noise, int* n_out) {
-    Arena A; int cap = (int)std::strlen(text) * 3 + 8, d = M.d, dp = M.dp, K = M.kh + M.kn + M.kp;
-    int *ids = A.get<int>(cap), *tones = A.get<int>(cap), *brk = A.get<int>(cap), L = parse(text, ids, tones, brk);
-    *n_out = 0; if (!L) return nullptr;
-    float *x = A.get<float>(L * d), *hid = A.get<float>(M.h + 2 * dp);
+// 合成分三步，每一步的结果都可以在下一步之前修改：
+// plan 决定读音和每个音素的时长，pitch 决定每帧音高，render 决定音色并生成波形。
+struct Job {
+    int L = 0, T = 0, *ids = nullptr, *tones = nullptr, *dur = nullptr, *ix = nullptr;
+    float *x = nullptr, *len = nullptr, *pos = nullptr;
+    float *lf0 = nullptr;  // 实际发声的音高，单位是相对 220 Hz 的自然对数
+    float *net = nullptr;  // 音色网络看到的音高。变声时保持原样，音色才不会超出训练范围
+    float *tract = nullptr, *env = nullptr, *h = nullptr, *n = nullptr;
+};
+static bool plan(const Model& M, Job& J, Arena& A, const char* text) {
+    int cap = (int)std::strlen(text) * 3 + 8, d = M.d;
+    J.ids = A.get<int>(cap); J.tones = A.get<int>(cap); int* brk = A.get<int>(cap);
+    if (!brk) return false;
+    int L = J.L = parse(text, J.ids, J.tones, brk); if (!L) return false;
+    float *x = J.x = A.get<float>(L * d), *hid = A.get<float>(M.h), *tmp = A.get<float>(L * d);
+    J.len = A.get<float>(L); J.dur = A.get<int>(L); if (!J.dur) return false;
     for (int i = 0; i < L; i++) {
-        const float *a = M.e_ph + ids[i] * d, *b = M.e_tone + tones[i] * d, *c = M.e_brk + brk[i] * d, *p = M.e_prev + (i ? brk[i - 1] : 4) * d;
+        const float *a = M.e_ph + J.ids[i] * d, *b = M.e_tone + J.tones[i] * d, *c = M.e_brk + brk[i] * d, *p = M.e_prev + (i ? brk[i - 1] : 4) * d;
         for (int k = 0; k < d; k++) x[i * d + k] = a[k] + b[k] + c[k] + p[k];
     }
-    float* tmp = A.get<float>(L * d);
     for (int l = 0; l < M.enc; l++) run_block(M.blk[l], x, L, d, M.h, M.ke, 1 + l % 3, tmp, hid);
-    int *dur = A.get<int>(L), T = 0; double acc = 0;
-    for (int i = 0; i < L; i++) {
-        double v = std::expm1((double)(dot(M.dur_w, x + i * d, d) + M.dur_b[0])) / speed; acc += v < 1 ? 1 : v;
-        int e = (int)std::floor(acc + 0.5) , p = i ? dur[i - 1] : 0; dur[i] = e; (void)p;
+    for (int i = 0; i < L; i++) J.len[i] = std::expm1(dot(M.dur_w, x + i * d, d) + M.dur_b[0]);
+    return true;
+}
+// 用 plan 算出的长度除以语速，取整成帧数
+static void set_speed(Job& J, float speed) {
+    double acc = 0; int last = 0;
+    for (int i = 0; i < J.L; i++) {
+        double v = (double)J.len[i] / speed; acc += v < 1 ? 1 : v;
+        int e = (int)std::floor(acc + 0.5); J.dur[i] = e - last; last = e;
     }
-    for (int i = L - 1; i > 0; i--) dur[i] -= dur[i - 1];
-    for (int i = 0; i < L; i++) { if (dur[i] < 1) dur[i] = 1; T += dur[i]; }
-    int *ix = A.get<int>(T); float *pos = A.get<float>(T * 5);
-    for (int i = 0, t = 0; i < L; i++)
-        for (int o = 0; o < dur[i]; o++, t++) {
-            int e = o < dur[i] - 1 - o ? o : dur[i] - 1 - o; float r = (o + 0.5f) / dur[i], *p = pos + t * 5;
-            ix[t] = i; p[0] = r; p[1] = 1 - r; p[2] = std::log1p((float)dur[i]) * 0.25f; p[3] = (e > 8 ? 8 : e) / 8.0f;
+}
+static bool pitch(const Model& M, Job& J, Arena& A) {
+    int d = M.d, dp = M.dp, T = 0;
+    for (int i = 0; i < J.L; i++) { if (J.dur[i] < 1) J.dur[i] = 1; T += J.dur[i]; }
+    J.T = T; int* ix = J.ix = A.get<int>(T); float* pos = J.pos = A.get<float>(T * 5);
+    float *u = A.get<float>(T * dp), *tm = A.get<float>(T * dp), *hid = A.get<float>(2 * dp);
+    J.lf0 = A.get<float>(T); J.net = A.get<float>(T); J.tract = A.get<float>(T); if (!J.tract) return false;
+    for (int i = 0, t = 0; i < J.L; i++)
+        for (int o = 0; o < J.dur[i]; o++, t++) {
+            int n = J.dur[i], e = o < n - 1 - o ? o : n - 1 - o; float r = (o + 0.5f) / n, *p = pos + t * 5;
+            ix[t] = i; p[0] = r; p[1] = 1 - r; p[2] = std::log1p((float)n) * 0.25f; p[3] = (e > 8 ? 8 : e) / 8.0f;
         }
-    float *u = A.get<float>(T * dp), *lf0 = A.get<float>(T), *y = A.get<float>(T * d), *env = A.get<float>(T * K), *tm = A.get<float>(T * d);
-    for (int t = 0; t < T; t++) for (int k = 0; k < dp; k++) u[t * dp + k] = dot(M.p_in + k * d, x + ix[t] * d, d) + dot(M.p_pos + k * 4, pos + t * 5, 4);
+    for (int t = 0; t < T; t++) for (int k = 0; k < dp; k++) u[t * dp + k] = dot(M.p_in + k * d, J.x + ix[t] * d, d) + dot(M.p_pos + k * 4, pos + t * 5, 4);
     for (int l = 0; l < M.pit; l++) run_block(M.blk[M.enc + l], u, T, dp, 2 * dp, M.kd, 1 << (l % 3), tm, hid);
-    for (int t = 0; t < T; t++) { lf0[t] = dot(M.p_out, u + t * dp, dp) + M.p_b[0]; pos[t * 5 + 4] = lf0[t] * 2; }
-    for (int t = 0; t < T; t++) for (int k = 0; k < d; k++) y[t * d + k] = x[ix[t] * d + k] + dot(M.d_pos + k * 5, pos + t * 5, 5);
+    for (int t = 0; t < T; t++) { J.lf0[t] = J.net[t] = dot(M.p_out, u + t * dp, dp) + M.p_b[0]; J.tract[t] = 1; }
+    return true;
+}
+static bool render(const Model& M, Job& J, Arena& A, const float* noise, uint32_t seed) {
+    int d = M.d, T = J.T, K = M.kh + M.kn + M.kp;
+    float *y = A.get<float>(T * d), *tm = A.get<float>(T * d), *hid = A.get<float>(M.h);
+    J.env = A.get<float>(T * K); J.h = A.get<float>(T * HOP); J.n = A.get<float>(T * HOP); if (!J.n) return false;
+    for (int t = 0; t < T; t++) J.pos[t * 5 + 4] = J.net[t] * 2;
+    for (int t = 0; t < T; t++) for (int k = 0; k < d; k++) y[t * d + k] = J.x[J.ix[t] * d + k] + dot(M.d_pos + k * 5, J.pos + t * 5, 5);
     for (int l = 0; l < M.dec; l++) run_block(M.blk[M.enc + M.pit + l], y, T, d, M.h, M.kd, 1 << (l % 3), tm, hid);
-    for (int t = 0; t < T; t++) for (int k = 0; k < K; k++) env[t * K + k] = dot(M.out + k * d, y + t * d, d) + M.out_b[k];
-    float* pcm = (float*)std::malloc((size_t)T * HOP * 4); if (!pcm) return nullptr;
-    vocode(M, lf0, env, T, noise, pcm); *n_out = T * HOP; return pcm;
+    for (int t = 0; t < T; t++) for (int k = 0; k < K; k++) J.env[t * K + k] = dot(M.out + k * d, y + t * d, d) + M.out_b[k];
+    vocode(M, J.lf0, J.env, T, noise, J.tract, J.h, J.n, seed); return true;
 }
 
 #ifdef LV_WASM
-static Model g_m; static float* g_pcm;
+static Model g_m; static Job g_j; static Arena g_a;
+// 用法：wasm_reset、写入拼音、tts_plan；改时长后 tts_pitch；改音高和声道后 tts_render。
 extern "C" {
 __attribute__((export_name("tts_load"))) int tts_load(const uint8_t* b, int n) { bool ok = load(g_m, b, n); if (ok) wasm_mark(); return ok; }
-__attribute__((export_name("tts_synth"))) int tts_synth(const char* s, float speed) { int n; g_pcm = synth(g_m, s, speed, nullptr, &n); return n; }
-__attribute__((export_name("tts_pcm_ptr"))) const float* tts_pcm_ptr() { return g_pcm; }
+__attribute__((export_name("tts_plan"))) int tts_plan(const char* s, float speed) { g_a.n = 0; g_j = Job(); if (!plan(g_m, g_j, g_a, s)) return 0; set_speed(g_j, speed); return g_j.L; }
+__attribute__((export_name("tts_pitch"))) int tts_pitch() { return pitch(g_m, g_j, g_a) ? g_j.T : 0; }
+__attribute__((export_name("tts_render"))) int tts_render(uint32_t seed) { return render(g_m, g_j, g_a, nullptr, seed) ? g_j.T * HOP : 0; }
+// 0 音素编号 1 声调 2 时长（帧） 3 音高 4 音色网络看到的音高 5 声道 6 频谱包络 7 声带的声音 8 气流的声音
+__attribute__((export_name("tts_ptr"))) const void* tts_ptr(int k) {
+    const void* p[9] = { g_j.ids, g_j.tones, g_j.dur, g_j.lf0, g_j.net, g_j.tract, g_j.env, g_j.h, g_j.n }; return p[k];
+}
+__attribute__((export_name("tts_bands"))) int tts_bands() { return g_m.kh + g_m.kn + g_m.kp; }
 }
 #else
 static uint8_t* slurp(const char* p, int* n) {
@@ -351,8 +397,11 @@ int main(int c, char** v) {
     if (!b || !load(M, b, n)) { std::fprintf(stderr, "无法读取模型: %s\n", v[1]); return 2; }
     const char* np = std::getenv("LV_NOISE"); int nn = 0; float* noise = np ? (float*)slurp(np, &nn) : nullptr;  // 仅供数值核对
     float sp = c > 4 ? (float)std::atof(v[4]) : 1.0f;
-    float* y = synth(M, v[2], sp > 0.2f ? sp : 1.0f, noise, &n);
-    if (!y) { std::fprintf(stderr, "没有可以合成的拼音\n"); return 3; }
+    Arena A; Job J;
+    if (!plan(M, J, A, v[2])) { std::fprintf(stderr, "没有可以合成的拼音\n"); return 3; }
+    set_speed(J, sp > 0.2f ? sp : 1.0f);
+    if (!pitch(M, J, A) || !render(M, J, A, noise, 0x9E3779B9u)) return 3;
+    n = J.T * HOP; float* y = J.h; for (int i = 0; i < n; i++) y[i] += J.n[i];
     FILE* f = std::fopen(v[3], "wb"); if (!f) return 4;
     uint32_t h[11] = { 0x46464952u, 36u + n * 2u, 0x45564157u, 0x20746D66u, 16u, 0x00010001u, (uint32_t)SR, SR * 2u, 0x00100002u, 0x61746164u, n * 2u };
     std::fwrite(h, 4, 11, f);

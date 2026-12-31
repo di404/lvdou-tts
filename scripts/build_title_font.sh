@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 TEXT='绿豆 TTS
 只有 89 KB 的中文语音合成
 如果绿豆 TTS 是一粒绿豆，Piper 就有这么一堆
-和其他语音合成模型对比'
+和其他语音合成模型对比
+它还会唱歌'
 "${PYTHON:-python3}" -m fontTools.subset "$1" --text="$TEXT" --unicodes=U+00A0,U+0030-0039 \
   --flavor=woff2 --layout-features=kern --name-IDs='*' --output-file=web/fonts/title.woff2

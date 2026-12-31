@@ -13,8 +13,8 @@ T = [json.loads(l)["reading"] for l in open("eval/test_refs.jsonl")][:n] + ["zhe
 d = tempfile.mkdtemp(); snr = lambda a, b: 10 * np.log10((a ** 2).mean() / ((a - b) ** 2).mean())
 JS = """const fs=require('fs');(async()=>{const m=new WebAssembly.Module(fs.readFileSync('web/lvdou.wasm'));if(WebAssembly.Module.imports(m).length)throw 1;
 const x=new WebAssembly.Instance(m,{}).exports,b=fs.readFileSync(process.argv[1]);x.wasm_reset_all();let p=x.wasm_alloc(b.length);new Uint8Array(x.memory.buffer,p,b.length).set(b);if(!x.tts_load(p,b.length))throw 2;
-const T=JSON.parse(process.argv[2]);T.forEach((t,i)=>{x.wasm_reset();const u=Buffer.from(t+'\\0');const q=x.wasm_alloc(u.length);new Uint8Array(x.memory.buffer).set(u,q);const t0=performance.now();const n=x.tts_synth(q,1);
-if(i<2)console.error('wasm',n,(performance.now()-t0).toFixed(0)+'ms');fs.writeFileSync(process.argv[3]+'/w'+i,Buffer.from(x.memory.buffer.slice(x.tts_pcm_ptr(),x.tts_pcm_ptr()+n*4)))})})()"""
+const T=JSON.parse(process.argv[2]);T.forEach((t,i)=>{x.wasm_reset();const u=Buffer.from(t+'\\0');const q=x.wasm_alloc(u.length);new Uint8Array(x.memory.buffer).set(u,q);const t0=performance.now();x.tts_plan(q,1);x.tts_pitch();const n=x.tts_render(0x9E3779B9);const M=x.memory.buffer,h=new Float32Array(M,x.tts_ptr(7),n),r=new Float32Array(M,x.tts_ptr(8),n),y=h.map((v,k)=>v+r[k]);
+if(i<2)console.error('wasm',n,(performance.now()-t0).toFixed(0)+'ms');fs.writeFileSync(process.argv[3]+'/w'+i,Buffer.from(y.buffer))})})()"""
 subprocess.run(["node", "-e", JS, sys.argv[2], json.dumps(T), d], check=True)
 worst = [999, 999]
 for i, t in enumerate(T):

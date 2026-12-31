@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""排出网页页头的“绿豆”二字：892 粒绿豆的位置和朝向，写回 web/index.html。
+"""排出网页页头的“绿豆”二字：892 粒绿豆的位置和朝向，写回 web/js/hero.js。
 
 改字形就改下面的 GLYPHS，然后运行：
     .venv/bin/python scripts/build_wordmark.py
@@ -13,7 +13,7 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.spatial import cKDTree
 
-PAGE = Path(__file__).resolve().parent.parent / "web/index.html"
+PAGE = Path(__file__).resolve().parent.parent / "web/js/hero.js"
 TOTAL = 892
 RES = 5          # 每格采样点数
 STRETCH = 1.38   # 绿豆占地的长宽比
@@ -110,7 +110,7 @@ def main():
     line = f"const WORDMARK = {{ first: {first}, cell: {cell:.3f}, data: '{data}' }};"
     html, n = re.subn(r"const WORDMARK = .*", lambda _: line, PAGE.read_text())
     if n != 1:
-        raise SystemExit("web/index.html 里没有找到 WORDMARK")
+        raise SystemExit("web/js/hero.js 里没有找到 WORDMARK")
     PAGE.write_text(html)
     print(f"绿 {first} 粒，豆 {TOTAL - first} 粒，每粒占 {cell:.2f} 平方格，数据 {len(data)} 字符")
 
