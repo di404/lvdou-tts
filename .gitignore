@@ -1,0 +1,11 @@
+corpus
+cache*/
+runs/
+.venv/
+.venv-eval/
+__pycache__/
+*.pyc
+*.wav
+.DS_Store
+/lvdou-cli
+eval/*_refs.jsonl

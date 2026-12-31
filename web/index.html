@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>绿豆 TTS：89 KB 的中文语音合成</title>
+<meta name="description" content="在浏览器里离线运行的中文语音合成。语音模型只有 89 KB，可以直接输入文字试听。">
+<meta name="theme-color" content="#B9D86C">
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
+<link rel="preload" href="./fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* 起司奶蓋烏龍宋，只包含标题用到的字。改了标题文字要重新生成，见 scripts/build_title_font.sh */
+  @font-face { font-family: "Lvdou Title"; src: url("./fonts/title.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+  :root {
+    color-scheme: light;
+    --leaf: #B9D86C;
+    --leaf-soft: #F1F6E4;
+    --stem: #5F8F22;
+    --ink: #1D2415;
+    --muted: #5F6756;
+    --line: #DADFD2;
+    --line-strong: #8A927E;
+    --soft: #F3F5EF;
+    --num: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --title: "Lvdou Title", "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; min-width: 0; }
+
+  body {
+    margin: 0;
+    background: #FFFFFF;
+    color: var(--ink);
+    font: 16px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  .wrap, main, footer { width: calc(100% - 40px); max-width: 860px; margin-left: auto; margin-right: auto; }
+
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  h1, h2, p { margin: 0; }
+  h2 { font: 700 32px/1.35 var(--title); text-wrap: balance; }
+  a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  input[type="radio"] { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* 数字后面的单位 */
+  em { margin-left: .2em; font: 500 .68em/1 var(--sans); }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+
+  /* 标题栏：在横幅上与金色背景融为一体，离开横幅后变成白底 */
+  .top { position: fixed; top: 0; right: 0; left: 0; z-index: 10; border-bottom: 1px solid transparent; transition: background-color .2s, border-color .2s; }
+  .brand { transform: translateX(-6px); transition: transform .2s; }
+  .solid .brand { transform: none; }
+  .top.solid { background: #FFFFFF; border-color: var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .top a { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
+  .brand { gap: 10px; font: 700 22px/1 var(--title); white-space: nowrap; }
+  .brand img { display: block; width: 36px; height: 36px; }
+  .top nav { display: flex; gap: 4px; margin-right: -14px; font-size: 15px; }
+  .top nav a { padding: 0 14px; border-radius: 10px; white-space: nowrap; transition: background-color .15s; }
+  .top nav svg { flex: none; }
+  .top nav .mark { width: 18px; height: 18px; margin-right: 7px; }
+  .top nav .out { width: 12px; height: 12px; margin-left: 4px; }
+  .top nav a:hover { background: rgba(29, 36, 21, .08); }
+
+  /* 页头横幅：“绿豆”两个字用绿豆排成 */
+  .hero { position: relative; background: var(--leaf); overflow: hidden; }
+  .hero canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+  .hero .wrap { display: flex; align-items: center; gap: 56px; padding: 76px 0 84px; }
+  .word { flex: none; width: 400px; }
+  .word::before { content: ""; display: block; padding-top: 47.62%; }
+  .intro { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+  .intro p { font: 700 32px/1.35 var(--title); font-size: clamp(24px, 4.2vw, 38px); text-wrap: balance; }
+  .line { display: block; white-space: nowrap; }
+  #nameBtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 10px; background: none; font-weight: 600; white-space: nowrap; transition: background-color .15s; }
+  #nameBtn svg { width: 14px; height: 14px; flex: none; }
+  #nameBtn:hover:not(:disabled) { background: rgba(29, 36, 21, .1); }
+  #nameBtn:disabled { opacity: .5; cursor: default; }
+
+  /* 输入框压住横幅下沿，打开页面就能看到 */
+  main { position: relative; margin-top: -48px; }
+
+  /* 输入框 */
+  .editor {
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: #FFFFFF;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .editor:has(textarea:focus) { box-shadow: 0 0 0 4px #DCECB4; }
+  #inputText {
+    display: block;
+    width: 100%;
+    min-height: 88px;
+    max-height: 40vh;
+    padding: 16px 18px 8px;
+    border: 0;
+    background: none;
+    font-size: 20px;
+    line-height: 1.6;
+    resize: none;
+    outline: none;
+  }
+  #inputText::placeholder { color: var(--muted); opacity: 1; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 10px; }
+
+  .g2p { display: flex; padding: 3px; border-radius: 10px; background: var(--soft); }
+  .g2p label { position: relative; }
+  .g2p span { display: flex; align-items: center; justify-content: center; height: 38px; padding: 0 14px; border-radius: 8px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .g2p label:hover span { color: var(--ink); }
+  .g2p input:checked + span { background: #FFFFFF; color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(29, 36, 21, .16); }
+
+  .speed { display: flex; align-items: center; gap: 10px; margin-left: auto; margin-right: 8px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  /* 滑块自己画，旧版 WebView 的默认样式不可靠 */
+  .speed input { -webkit-appearance: none; appearance: none; width: 128px; height: 28px; margin: 0; background: none; cursor: pointer; }
+  .speed input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #C9D1BD; }
+  .speed input::-moz-range-track { height: 4px; border-radius: 2px; background: #C9D1BD; }
+  .speed input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border: 0; border-radius: 9px; background: var(--ink); }
+  .speed input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 9px; background: var(--ink); }
+  .speed output { width: 3em; font-size: 16px; color: var(--ink); }
+
+  #speakBtn, #dlBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 10px; white-space: nowrap; transition: background-color .15s; }
+  #speakBtn { min-width: 124px; padding: 0 22px; border: 0; background: var(--ink); color: #FFFFFF; font-weight: 600; }
+  #speakBtn:hover:not(:disabled) { background: #3A4530; }
+  #speakBtn svg { color: var(--leaf); }
+  #dlBtn { padding: 0 16px; border: 1px solid var(--line); background: #FFFFFF; color: var(--ink); font-size: 15px; }
+  #dlBtn:hover:not(:disabled) { background: var(--soft); }
+  #speakBtn:disabled, #dlBtn:disabled { opacity: .45; cursor: default; }
+  #speakBtn svg { width: 16px; height: 16px; flex: none; }
+  .i-stop, .playing .i-play { display: none; }
+  .playing .i-stop { display: block; }
+
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .samples button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: #FFFFFF; font-size: 14px; }
+  .samples button:hover { background: var(--soft); }
+  .samples button[aria-pressed="true"] { background: var(--leaf-soft); border-color: var(--leaf); }
+
+  /* 拼音、波形 */
+  .viz { margin-top: 20px; padding: 22px 24px 18px; border-radius: 14px; background: var(--leaf-soft); }
+  #readingOut { display: flex; flex-wrap: wrap; gap: 8px 12px; min-height: 46px; max-height: 154px; overflow-y: auto; }
+  .syl { display: grid; justify-items: center; font-size: 16px; line-height: 1.4; }
+  .syl svg { width: 27px; height: 18px; fill: none; stroke: var(--stem); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pause { width: 6px; }
+
+  .field { position: relative; height: 240px; height: clamp(200px, 32vh, 280px); margin-top: 8px; }
+  #wave { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .caption { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .caption p + p { margin-top: 2px; }
+  .caption p:empty { display: none; }
+
+  /* 体积：左边一粒，右边一堆，每粒都是 89 KB */
+  .keep { display: inline-block; }
+  .scale { margin: 72px 0 0; padding: 36px; border-radius: 14px; background: var(--leaf); }
+  .pile { position: relative; height: 300px; margin-top: 8px; border-bottom: 2px solid var(--ink); }
+  .pile canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .piled { display: grid; grid-template-columns: 26% 1fr; margin-top: 14px; text-align: center; }
+  .piled b { display: block; font: 700 36px/1.2 var(--num); }
+
+  /* 横向对比，长度按真实体积 */
+  .chart { margin: 72px 0 64px; }
+  .chart ul { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 14px; }
+  .chart li { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: center; gap: 12px; }
+  .chart div { display: flex; align-items: center; gap: 10px; }
+  .chart i { display: block; flex: none; height: 26px; border-radius: 0 5px 5px 0; background: var(--leaf); }
+  .chart b { font: 700 18px/1 var(--num); white-space: nowrap; }
+  .chart .ours { font-weight: 600; }
+  .chart .ours svg { width: 22px; height: 16px; flex: none; }
+  .chart .ours b { font-size: 26px; }
+
+  footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 560px) {
+    .wrap, main, footer { width: calc(100% - 32px); }
+    html { scroll-padding-top: 76px; }
+    .top .wrap { height: 56px; }
+    .brand { gap: 8px; font-size: 19px; }
+    .brand img { width: 32px; height: 32px; }
+    .top nav { gap: 0; margin-right: -8px; font-size: 14px; }
+    .top nav a { padding: 0 8px; }
+    .top nav .mark { width: 16px; height: 16px; margin-right: 5px; }
+    .top nav .out { margin-left: 2px; }
+    .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; padding: 64px 0 68px; }
+    .word { width: 100%; max-width: 230px; }
+    .intro { display: contents; }
+    .intro p { position: relative; width: 0; min-width: 100%; grid-row: 2; grid-column: 1 / -1; font-size: 25px; }
+    #nameBtn { position: relative; padding: 0 14px; font-size: 15px; }
+    #inputText { font-size: 18px; padding: 14px 14px 6px; }
+    .g2p, .g2p label { flex: 1; }
+    .g2p { flex-basis: 100%; }
+    .g2p span { padding: 0 4px; font-size: 13px; }
+    .speed { flex: 1 1 100%; margin: 0; padding: 2px 4px; }
+    .speed input { flex: 1; }
+    #speakBtn { flex: 1; }
+    .samples { flex-wrap: nowrap; margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
+    .samples button { flex: none; }
+    .viz { margin-left: -16px; margin-right: -16px; padding: 18px 16px; border-radius: 0; }
+    .field { height: 190px; }
+    .scale { margin: 48px 0 0; padding: 24px 20px; }
+    .pile { height: 200px; }
+    .piled b { font-size: 28px; }
+    .chart { margin: 56px 0 48px; }
+    .chart li { grid-template-columns: 6.4em minmax(0, 1fr); font-size: 15px; gap: 8px; }
+    .chart i { height: 22px; }
+    .chart b { font-size: 16px; }
+    h2 { font-size: 25px; }
+  }
+
+  @media (min-width: 561px) and (max-width: 860px) {
+    .hero .wrap { gap: 32px; }
+    .word { width: 46%; }
+  }
+
+  /* Chromium 84 之前的弹性布局不支持 gap，用外边距代替 */
+  .nogap .brand img, .nogap .chart i, .nogap .chart .ours svg { margin-right: 10px; }
+  .nogap #nameBtn svg { margin-right: 8px; }
+  .nogap #speakLabel { margin-left: 8px; }
+  .nogap .speed input { margin: 0 10px; }
+  .nogap .samples { margin-bottom: -8px; }
+  .nogap .samples button { margin: 0 8px 8px 0; }
+  .nogap #readingOut > * { margin: 0 12px 8px 0; }
+  .nogap #dlBtn { margin-left: 24px; }
+  @media (max-width: 560px) { .nogap .bar .speed { margin: 10px 0; } }
+  @media (min-width: 561px) {
+    .nogap .intro { margin-left: 56px; }
+    .nogap .intro p { margin-bottom: 18px; }
+  }
+  @media (min-width: 561px) and (max-width: 860px) { .nogap .intro { margin-left: 32px; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<script>
+  (() => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;display:flex;flex-direction:column;row-gap:1px';
+    box.innerHTML = '<i></i><i></i>';
+    document.body.append(box);
+    if (box.scrollHeight !== 1) document.documentElement.classList.add('nogap');
+    box.remove();
+  })();
+</script>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#hero"><img src="./logo.svg" alt="">绿豆 TTS</a>
+    <nav aria-label="页面导航">
+      <a href="#try">试听</a>
+      <a href="#scale">体积</a>
+      <a href="https://github.com/di404/lvdou-tts" target="_blank" rel="noopener" aria-label="GitHub（在新标签页打开）">
+        <svg class="mark" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.580 0 0 3.580 0 8c0 3.540 2.290 6.530 5.470 7.590.4.070.550-.170.550-.380 0-.190-.010-.820-.010-1.490-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.2-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.2-.360-1.020.080-2.120 0 0 .670-.210 2.200.820.640-.180 1.320-.270 2-.270s1.360.090 2 .270c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480 0 1.070-.010 1.930-.010 2.200 0 .210.150.460.550.380A8.010 8.010 0 0 0 16 8c0-4.420-3.580-8-8-8Z"/></svg>
+        GitHub
+        <svg class="out" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 9 3M4.200 3H9v4.800"/></svg>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero" id="hero">
+  <h1 class="sr">绿豆 TTS</h1>
+  <canvas id="logo" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="word" id="word"></div>
+    <div class="intro">
+      <p><span class="line">只有 89 KB 的</span><span class="line">中文语音合成</span></p>
+      <button type="button" id="nameBtn" disabled>
+        <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.200a1 1 0 0 1 1.500-.87l11 6.800a1 1 0 0 1 0 1.740l-11 6.800A1 1 0 0 1 4 15.800Z"/></svg>
+        听“绿豆”
+      </button>
+    </div>
+  </div>
+</section>
+
+<main>
+  <section id="try" aria-label="试听">
+    <div class="editor">
+      <textarea id="inputText" rows="2" spellcheck="false" aria-label="要朗读的文字" placeholder="输入想听的中文">早上好，今天天气真不错。</textarea>
+      <div class="bar">
+        <div class="g2p" id="g2pGroup" role="radiogroup" aria-label="输入方式">
+          <label><input type="radio" name="g2p" value="hanzi" checked><span>输入汉字</span></label>
+          <label><input type="radio" name="g2p" value="off"><span>输入拼音</span></label>
+        </div>
+        <label class="speed">语速<input type="range" id="speed" min="0.6" max="1.6" step="0.05" value="1"><output class="num" id="speedText">1.00×</output></label>
+        <button type="button" id="speakBtn" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>
+          <svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.200a1 1 0 0 1 1.500-.87l11 6.800a1 1 0 0 1 0 1.740l-11 6.800A1 1 0 0 1 4 15.800Z"/></svg>
+          <svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.500"/></svg>
+          <span id="speakLabel">播放</span>
+        </button>
+      </div>
+    </div>
+    <div class="samples" id="samples" role="group" aria-label="示例文字"></div>
+
+    <div class="viz">
+      <div id="readingOut" aria-label="拼音"></div>
+      <div class="field"><canvas id="wave" role="img" aria-label="由绿豆排成的语音波形"></canvas></div>
+      <div class="caption">
+        <div>
+          <p id="perfText" role="status">正在加载语音模型…</p>
+          <p id="sizeText"></p>
+        </div>
+        <button type="button" id="dlBtn" disabled>下载 WAV</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="scale" id="scale">
+    <h2><span class="keep">如果绿豆 TTS 是一粒绿豆，</span><span class="keep">Piper 就有这么一堆</span></h2>
+    <div class="pile"><canvas id="pile" role="img" aria-label="左边是一粒绿豆，右边是按同样比例画的一堆绿豆，约 700 粒"></canvas></div>
+    <div class="piled"><p>绿豆 TTS<b>89<em>KB</em></b></p><p>Piper<b>63<em>MB</em></b></p></div>
+  </section>
+
+  <section class="chart">
+    <h2>和其他语音合成模型对比</h2>
+    <ul id="bars"></ul>
+  </section>
+</main>
+
+<footer>
+  <p>语音合成全部在你的浏览器里完成，使用标贝 BZNSYP 语料训练。</p>
+</footer>
+
+<script>
+(() => {
+  const SR = 24000;
+  // 体积（MB）来自各项目 Hugging Face 仓库中推理所需的模型文件。
+  const RIVALS = [
+    ['IndexTTS-2', 5879, '5.9 GB'],
+    ['CosyVoice 3', 5423, '5.4 GB'],
+    ['Fish Speech', 1464, '1.5 GB'],
+    ['F5-TTS', 1348, '1.3 GB'],
+    ['Kokoro', 327, '327 MB'],
+    ['MeloTTS', 208, '208 MB'],
+    ['Piper', 63, '63 MB'],
+  ];
+  const BEAN = '<ellipse rx="10.5" ry="7.6" fill="#33561A"/><path d="M-3.600-4.400H3.600" stroke="#F4FADF" stroke-width="2" stroke-linecap="round"/>';
+  const MODEL_BYTES = 89163, PIPER_BYTES = 63200000;
+  const GAIN = 1.7, GAP = Math.round(SR * .18);  // 输出音量，句与句之间的停顿
+  const HANZI = /[\u3400-\u9fff]/;
+  const TTS = { wasm: './lvdou.wasm', model: './models/lvdou.lvd', load: 'tts_load' };
+  const G2P = { wasm: './g2p.wasm', model: './models/g2p.zg2u', load: 'g2p_load' };
+  const SAMPLES = [
+    ['日常问候', '早上好，今天天气真不错。'],
+    ['多音字', '银行行长说，这件事很重要，一定要做好。'],
+    ['英文缩写', '绿豆TTS是一个只有89KB的中文语音合成模型。'],
+    ['年份和数字', '2026年12月31日，北京的最低气温是零下8度。'],
+    ['变调', '一二三四五，上山打老虎，你好吗？'],
+    ['百分数', '99.5%的人觉得音乐让人快乐。'],
+    ['一段话', '绿豆汤的做法很简单。先把绿豆洗干净，用清水泡两个小时。然后加水煮开，再用小火煮半个小时。最后放一点冰糖，放凉以后喝，你觉得怎么样？'],
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const onResize = (el, fn) => {
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fn).observe(el);
+    else { fn(); addEventListener('resize', fn); }
+  };
+  const input = $('inputText'), speakBtn = $('speakBtn'), dlBtn = $('dlBtn'), perf = $('perfText');
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let g2pKey = 'hanzi', ready = false;
+  let result = null;         // { id, pcm }：id 记录它由哪段文字、哪种输入方式和语速生成
+  let hanziBackup = null;    // 切到“直接输入拼音”前的原文
+
+  /* ---------- 加载 ---------- */
+  const files = new Map(), engines = new Map();
+
+  function fetchBytes(url) {
+    if (!files.has(url)) {
+      const job = fetch(url).then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
+        return new Uint8Array(await res.arrayBuffer());
+      });
+      job.catch(() => files.delete(url));
+      files.set(url, job);
+    }
+    return files.get(url);
+  }
+
+  // 装好模型的 WASM 实例，每个只建一次
+  function getEngine({ wasm, model, load }) {
+    if (!engines.has(wasm)) {
+      const job = Promise.all([fetchBytes(wasm), fetchBytes(model)]).then(async ([code, bytes]) => {
+        const ex = (await WebAssembly.instantiate(code, {})).instance.exports;
+        ex.wasm_reset_all();
+        const ptr = ex.wasm_alloc(bytes.length);
+        new Uint8Array(ex.memory.buffer, ptr, bytes.length).set(bytes);
+        if (!ex[load](ptr, bytes.length)) throw new Error(`模型加载失败: ${model}`);
+        return ex;
+      });
+      job.catch(() => engines.delete(wasm));
+      engines.set(wasm, job);
+    }
+    return engines.get(wasm);
+  }
+
+  function passText(ex, text) {
+    ex.wasm_reset();
+    const u8 = enc.encode(text);
+    const ptr = ex.wasm_alloc(u8.length + 1);
+    const mem = new Uint8Array(ex.memory.buffer);
+    mem.set(u8, ptr);
+    mem[ptr + u8.length] = 0;
+    return ptr;
+  }
+
+  // 一句一句地处理，读音里用换行隔开
+  const sentences = (text) => text.match(/[^\n。！？!?]+[。！？!?]*/g) || [];
+
+  async function toReading(text, key) {
+    if (key === 'off') return text;
+    const ex = await getEngine(G2P);
+    return sentences(text).map((s) => {
+      const len = ex.g2p_convert(passText(ex, s));
+      return len > 0 ? dec.decode(new Uint8Array(ex.memory.buffer, ex.g2p_out_ptr(), len)).trim() : '';
+    }).filter((s) => /[a-z]/i.test(s)).join('\n');
+  }
+
+  // cancelled 返回 true 时放弃，长文字合成到一半也能停下
+  async function toPcm(reading, speed, cancelled = () => false) {
+    const ex = await getEngine(TTS), parts = [];
+    let ms = 0, pause = performance.now();
+    for (const s of sentences(reading)) {
+      const t0 = performance.now();
+      const n = ex.tts_synth(passText(ex, s), speed);
+      if (n > 0) parts.push(new Float32Array(ex.memory.buffer, ex.tts_pcm_ptr(), n).slice());
+      ms += performance.now() - t0;
+      if (performance.now() - pause > 40) {
+        await new Promise((r) => setTimeout(r));
+        if (cancelled()) return null;
+        pause = performance.now();
+      }
+    }
+    if (!parts.length) return null;
+    const pcm = new Float32Array(parts.reduce((n, p) => n + p.length + GAP, -GAP));
+    let at = 0;
+    for (const p of parts) {
+      for (let i = 0; i < p.length; i++) pcm[at + i] = Math.tanh(p[i] * GAIN);
+      at += p.length + GAP;
+    }
+    return { pcm, ms };
+  }
+
+  /* ---------- 合成 ---------- */
+  let seq = 0;
+  const speed = () => +$('speed').value;
+  const currentId = () => JSON.stringify([input.value.trim(), g2pKey, speed()]);
+
+  // 返回 true 表示当前文字和模型对应的语音已经准备好。
+  async function synthesize() {
+    const id = currentId();
+    if (result && result.id === id) return true;
+    const mine = ++seq;
+    const text = input.value.trim(), g2p = g2pKey, rate = speed();
+    if (!text) {
+      setResult(null);
+      renderReading('');
+      perf.textContent = '';
+      return false;
+    }
+    try {
+      const reading = await toReading(text, g2p);
+      if (mine !== seq) return false;
+      renderReading(reading);
+      const out = await toPcm(reading, rate, () => mine !== seq);
+      if (mine !== seq) return false;
+      if (!out) {
+        setResult(null);
+        perf.textContent = g2p === 'off' ? '没有识别出拼音，请按 zao3 shang4 hao3 这样的格式输入。' : '这段文字无法合成，请换一段试试。';
+        return false;
+      }
+      setResult({ id, pcm: out.pcm });
+      perf.textContent = `${(out.pcm.length / SR).toFixed(1)} 秒的语音，合成用了 ${Math.max(1, Math.round(out.ms))} 毫秒。`;
+      return true;
+    } catch (e) {
+      console.error(e);
+      if (mine === seq) {
+        setResult(null);
+        perf.textContent = ready ? '合成失败，请缩短文字或刷新页面后重试。' : '模型加载失败，请检查网络后刷新页面。';
+      }
+      return false;
+    }
+  }
+
+  function setResult(r) {
+    result = r;
+    dlBtn.disabled = !r;
+    // 不到两秒的语音，WAV 就已经比模型大了
+    const wavKB = r ? (44 + r.pcm.length * 2) / 1000 : 0;
+    $('sizeText').textContent = wavKB * 1000 > MODEL_BYTES
+      ? `存成 WAV 有 ${wavKB < 1000 ? `${Math.round(wavKB)} KB` : `${(wavKB / 1000).toFixed(1)} MB`}，比合成它的模型还大。` : '';
+    seeds.layout(r ? r.pcm : null);
+  }
+
+  /* ---------- 拼音 ---------- */
+  const CONTOURS = {
+    1: 'M4 4H26',
+    2: 'M4 14Q17 12 26 3',
+    3: 'M4 10Q11 17 15 17T26 6',
+    4: 'M4 3Q14 6 26 17',
+    5: 'M15 11h.010',
+  };
+  const MARKS = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', 'ü': 'ǖǘǚǜ' };
+
+  function toneMark(base, tone) {
+    const s = base.toLowerCase().replace(/v/g, 'ü');
+    if (tone === 5) return s;
+    let at = s.search(/[ae]/);
+    if (at < 0) at = s.indexOf('ou');
+    if (at < 0) at = Math.max(...[...'iouü'].map((c) => s.lastIndexOf(c)));
+    return at < 0 ? s : s.slice(0, at) + MARKS[s[at]][tone - 1] + s.slice(at + 1);
+  }
+
+  function renderReading(reading) {
+    const out = document.createDocumentFragment();
+    for (const tok of reading.trim().split(/\s+/).filter(Boolean)) {
+      const el = document.createElement('span');
+      const m = tok.match(/^([A-Za-zü]+)([1-5])$/);
+      if (m) {
+        el.className = 'syl';
+        el.innerHTML = `<svg viewBox="0 0 30 20" aria-hidden="true"><path d="${CONTOURS[m[2]]}"/></svg>`;
+        el.append(toneMark(m[1], +m[2]));
+      } else {
+        el.className = 'pause';
+      }
+      out.append(el);
+    }
+    const readingEl = $('readingOut');
+    readingEl.textContent = '';
+    readingEl.appendChild(out);
+  }
+
+  // 以原点为中心画一粒绿豆，长 21，侧面有一道白色的种脐；种脐朝下时看不见
+  function paintBean(g, color, hilum = true) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(0, 0, 10.5, 7.6, 0, 0, Math.PI * 2);
+    g.fill();
+    if (!hilum) return;
+    g.strokeStyle = '#F4FADF';
+    g.lineWidth = 2;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-3.6, -4.4);
+    g.lineTo(3.6, -4.4);
+    g.stroke();
+  }
+
+  /* ---------- 绿豆波形 ---------- */
+  const seeds = (() => {
+    const canvas = $('wave'), ctx = canvas.getContext('2d');
+    const COUNT = 900, BINS = 180, TOPS = 64;
+    const SHADES = ['#33561A', '#3F6820', '#4D7A28'], PLAYED = '#8DBB3A', SPROUT = '#6B9C28';
+    // R2 低差异序列让绿豆铺得均匀，不会成团。
+    const list = Array.from({ length: COUNT }, (_, i) => ({
+      u: (0.5 + i * 0.7548776662) % 1, v: (0.5 + i * 0.5698402910) % 1,
+      x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, pos: 0, angle: Math.random() * Math.PI * 2, shade: i % SHADES.length,
+      top: false, grown: 0, // 最上面一层会发芽，grown 是芽长到了几成
+    }));
+    let w = 0, h = 0, dpr = 1, size = 8, env = null, sprites = [], fresh = true;
+    let moveStart = 0, moving = false, raf = 0, progress = null;
+
+    function sprite(color) {
+      const c = document.createElement('canvas'), s = Math.ceil(size * dpr * 1.1);
+      c.width = c.height = s;
+      const g = c.getContext('2d');
+      g.translate(s / 2, s / 2);
+      g.scale(size * dpr / 24, size * dpr / 24);
+      paintBean(g, color);
+      return c;
+    }
+
+    function envelope(pcm) {
+      const e = new Float32Array(BINS).fill(.05);
+      if (!pcm) return e;
+      const step = pcm.length / BINS;
+      let max = 1e-4;
+      for (let i = 0; i < BINS; i++) {
+        const a = Math.floor(i * step), b = Math.min(pcm.length, Math.floor((i + 1) * step));
+        let sum = 0;
+        for (let j = a; j < b; j++) sum += pcm[j] * pcm[j];
+        e[i] = Math.sqrt(sum / Math.max(1, b - a));
+        max = Math.max(max, e[i]);
+      }
+      return e.map((v) => .035 + .965 * Math.pow(v / max, .8));
+    }
+
+    const inset = () => 10;
+
+    // 间距松弛：把靠得太近的绿豆互相推开，但不推出波形轮廓。
+    function relax(pad, span, mid, half) {
+      const gap = size * .92, cols = Math.ceil(w / gap) + 1;
+      for (let round = 0; round < 10; round++) {
+        const grid = new Map();
+        for (let i = 0; i < COUNT; i++) {
+          const s = list[i], k = Math.floor(s.ty / gap) * cols + Math.floor(s.tx / gap);
+          if (grid.has(k)) grid.get(k).push(i); else grid.set(k, [i]);
+        }
+        for (const [k, cell] of grid) for (const dk of [0, 1, cols - 1, cols, cols + 1]) {
+          const other = grid.get(k + dk);
+          if (!other) continue;
+          for (const i of cell) for (const j of other) {
+            if (dk === 0 && j <= i) continue;
+            const a = list[i], b = list[j], dx = b.tx - a.tx, dy = b.ty - a.ty, d = Math.hypot(dx, dy) || .01;
+            if (d >= gap) continue;
+            const push = (gap - d) / d * .4;
+            a.tx -= dx * push; a.ty -= dy * push;
+            b.tx += dx * push; b.ty += dy * push;
+          }
+        }
+        for (let i = 0; i < COUNT; i++) {
+          const s = list[i];
+          s.tx = Math.max(pad, Math.min(pad + span, s.tx));
+          const reach = env[Math.min(BINS - 1, Math.floor((s.tx - pad) / span * BINS))] * half;
+          s.ty = Math.max(mid - reach, Math.min(mid + reach, s.ty));
+        }
+      }
+    }
+
+    // 按波形面积分配绿豆：横向取面积的分位点，纵向在该处的振幅内均匀分布。
+    function place(animate) {
+      if (!w) return;
+      const cum = new Float32Array(BINS + 1);
+      for (let i = 0; i < BINS; i++) cum[i + 1] = cum[i] + env[i];
+      const pad = inset(), span = w - pad * 2, half = h / 2 - 30;
+      size = Math.max(6, Math.min(24, Math.sqrt(cum[BINS] / BINS * span * half * 2 / COUNT) * 1.12));
+      sprites = [...SHADES.map((c) => sprite(c)), sprite(PLAYED)];
+      for (const s of list) {
+        s.fx = s.x; s.fy = s.y;
+        const target = s.u * cum[BINS];
+        let lo = 0, hi = BINS;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= target) lo = mid; else hi = mid; }
+        s.tx = pad + (lo + (target - cum[lo]) / env[lo]) / BINS * span;
+        s.ty = h / 2 + (s.v * 2 - 1) * env[lo] * half;
+      }
+      relax(pad, span, h / 2, half);
+      const tops = [];
+      for (const s of list) {
+        s.pos = (s.tx - pad) / span;
+        s.top = false; s.grown = 0;
+        const k = Math.min(TOPS - 1, Math.floor(s.pos * TOPS));
+        if (!tops[k] || s.ty < tops[k].ty) tops[k] = s;
+        if (fresh) { s.fx = s.tx; s.fy = -size * 2 - s.v * h * .4; }
+      }
+      for (const s of tops) if (s) s.top = true;
+      fresh = false;
+      moving = animate && !reduced.matches;
+      moveStart = performance.now();
+      if (!moving) for (const s of list) { s.x = s.tx; s.y = s.ty; }
+      request();
+    }
+
+    // 一根芽：弯着往上长，顶上两片小叶子
+    function sprout(s) {
+      const g = s.grown, tall = size * (1.5 + s.v) * g, lean = (s.u - .5) * size * .9 * g;
+      const x = s.x, y = s.y - size * .2, tx = x + lean, ty = y - size * .2 - tall, leaf = size * .36 * g;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = Math.max(1.2, size * .13);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - lean * .7, y - tall * .5, tx, ty);
+      ctx.stroke();
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(tx + side * leaf * .85, ty - leaf * .35, leaf, leaf * .5, side * -.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function draw(now) {
+      raf = 0;
+      if (moving) {
+        let busy = false;
+        for (const s of list) {
+          const t = Math.min(1, Math.max(0, (now - moveStart - s.u * 180) / 520));
+          const k = 1 - Math.pow(1 - t, 3);
+          s.x = s.fx + (s.tx - s.fx) * k;
+          s.y = s.fy + (s.ty - s.fy) * k;
+          if (t < 1) busy = true;
+        }
+        moving = busy;
+      }
+      const p = progress ? progress() : null;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = ctx.fillStyle = SPROUT;
+      ctx.lineCap = 'round';
+      let growing = false;
+      for (const s of list) {
+        if (!s.top) continue;
+        const goal = p !== null && s.pos <= p ? 1 : 0;
+        s.grown = reduced.matches || Math.abs(goal - s.grown) < .01 ? goal : s.grown + (goal - s.grown) * .12;
+        if (s.grown !== goal) growing = true;
+        if (s.grown) sprout(s);
+      }
+      for (const s of list) {
+        if (s.y > h + size || s.y < -size) continue;
+        let y = s.y, turn = 0;
+        const played = p !== null && s.pos <= p;
+        if (played && !reduced.matches) {
+          const d = (p - s.pos) / .07;
+          if (d < 1) { const k = Math.sin(d * Math.PI); y -= k * size * .5; turn = k * .8; }
+        }
+        const img = sprites[played ? SHADES.length : s.shade];
+        const a = s.angle + turn, cos = Math.cos(a), sin = Math.sin(a);
+        ctx.setTransform(cos, sin, -sin, cos, s.x * dpr, y * dpr);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      }
+      if (moving || growing || progress) request();
+    }
+    const request = () => { if (!raf) raf = requestAnimationFrame(draw); };
+
+    function resize() {
+      const nw = canvas.clientWidth, nh = canvas.clientHeight;
+      if (!nw || !nh) return;
+      w = nw; h = nh;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      place(false);
+    }
+
+    env = envelope(null);
+    onResize(canvas, resize);
+
+    return {
+      layout(pcm) { env = envelope(pcm); place(true); },
+      follow(fn) { progress = fn; request(); },
+      fraction(clientX) {
+        const pad = inset();
+        return Math.max(0, Math.min(.98, (clientX - canvas.getBoundingClientRect().left - pad) / (w - pad * 2)));
+      },
+      canvas,
+    };
+  })();
+
+  /* ---------- 页头字标 ---------- */
+  const logo = (() => {
+    const canvas = $('logo'), box = $('word'), ctx = canvas.getContext('2d');
+    // 每粒绿豆的位置和朝向，由 scripts/build_wordmark.py 排好。每个字占 100×100 的格子。
+    const WORDMARK = { first: 479, cell: 7.784, data: 'XRMyuinyBRTyvSnyphWvtinythVuwSnyqxjOuhDy0xk/tHLxOholwwnybBqiSnWPmBppgBAK3xqvvrPxPBtMezfbORw9t5fwTxwdhRAKKB65RvirrR64uqrvDR+YTqSdWx93QWmyxx8zwunv0h9Ts1ru1h8Zd3K+FiDLfN3BYiEQvq/uEyKahv7/UiLagRz9XCJytmTteSPdPPGxvCOpSRf0JyQtcqe9uSRReCG+4ySouYjs9CTwQ1uzYiXjTgAAmyVTfeXYxSXEwPzszyVGslnrDifbN1SxDij9cmC9GShOvGfrdCh9PsyxeCgHhRn6yCiBtVPq0ynbbJi8Gyp4gNL5ZirVdoa9gyoISQAAuip7e7rcyyrZMlGwkCuaQ6/GtSswTgAAyCsisZ7o4isovzfqJSzYOAixMCzwtyjp9ywmcby8RC4Qu7joZS7jPWuxgC7ALU6u5C7OZje7ES/hgzL5cy/Feivuyy+Ja8O70y+Zde+85y85tETn9i9rM6Sv3zAXf6/4QTH/Rvf/fjGrrzbmsDHvTOP/+zFYOG6wMTJ7KKysYTKYb/y7bTLdvG7nUjO9t2nmlDPuLXet9jN0ZS26RDSMeR3z9zT5ciK8hjWwgmD3mTV2MmCu4DU4ar265DWvst7kGjbbX1m4ljZYIzmrwjZ2KBisHDchrrjjOjfafeH1rzf/TAL4vzfhRmb2Bjg2uiXl5TjDbeq6/zguLJispDk3tZbjyDnjZOO4TTqWHu+pVTp0eX3yXzu/WZazaDtfJROr3TtygUjybDxkXyq2dDw7sAHhjDwvrDzg+TycaDG5Gz04SwHtpj0LuDbi8T17H7mp+D3hfE/vtz5/RQ7oGD93GYWoqT8Ss+LfpEDjYlO2pkBSeAnstEDQU+6vD0ErWrSxwEETqx3dfELafw/s3EIWS+7XDkNttdfeY0MCrwDdvEQ0ey/pykSiXRyyJUWPQ6vfYUbtT7Ct4EY0qRXaH0diV7evWUeodlPmfkcvsuPb30hFSAnD50jvrNPZbEmqfXXmE0tRUputfkuuQB/bwUsjefLj80v1pizXrkw/r9XYaU3eS06rL07PqbLWQ06TdJbh4U9KRXKr0FDxepPhXFHrqwTWr1EzpTbUEFJzPgOoSFO3dovfzVTPcSDe9VQxOAykEFUXqIfTAleRonPR61gfd67dq1nnpATR6FldckHd+1ytoOXODl7xwFzLdl5exlzL3WDJbtj9zGEVylzL42Geadj9ymKvwTXLF2MfvLDKp2SfxUnLyWWxcc79NGcWvknKgmd4yUXLtGgeaL79RmmYwn3Kc2kMuE7J72nKbLf9GmzqfEtBNGytvGPJIG2bxU7KtG3kcKT9Nm4ngxNFvm6YwH3Jhm/Ht1LIpG9dIzb9+m9Fs77HW3CaaJT9unC1iY1JxHA/KTf9y3BhR93+RHJZS93+anIcu0nIvXIKgIhFgXP3Q93+nXP0v8DIBnTkkBlOdXSObH/9e3Qzht1IsnQIcX/96XUvjBJM7XV8r1/G/HVrtQjH8XZkIkz9l3dLl/BR9HcWTN3+IXiwum/HMHjxR93+pXgjKVX94ngOaGn9S3mVhD5Ke3lukcZPhHnMQ93+hXpEiypNO3sXscjFhntmcF79LHywqxXFlnwRm3RSlnwrtj7GMn3TlVdSmn3ka1P97H3GS93+gH5xIof9GX/8iXROKH/9kElRVH+zQ93+IYDMR93+I4CvKJX9z4ATsRnFbIFKqPXDq4EyxkpNsIGvZ0H9vIFsmXRSsYIZcD794YNuj/BRT4R8rBTEpITIy3I+rIRUlXRSroTjS93+gIXYQ93+AYbIIeD9RIZzay79qIZHpLzCJYcSKe397YcGSN3+0oi8p+LCLIn00LcieIk0y/EuK4rjbx/9CYtaZxv9p4sXJTb+9ovgQ93+KYzxS93+mIxzoZLBh47LzpwIzY5eaw39PI/fIHj+UY9i1KH8lY/tR93+nY9KKXz+aJDayV/n3JGxb/z8npKtQ93+zpOMS93+9JMlwxuGB5SFZ/v8P5TIJNz+V5SbzFLebZT40Ink0pSFuCSCGpWjsV+BKZUNvhCDYJVnx3C9ZZU5q9SAjpVBfQCAo5Xlo0qAsZUkhgCAw5UNlgCA3JWLjgCA+pUmnQCAq5aPdACATpfi1BzcjJctKSX/xZesbHz805eYR93+m5jdIEH/sZiRtcOB/ZhZQ93+CJnawl6EbJkkysbBdZkWegCAhpkvggCAl5nNp5GAC5peigCAGJofvKmCcpqMzwbQhZrYrhyBoppdkgCAAJvAmQCAg5sWoRuAoZuAS93++ps+Z/j7+5t9cACAE51TtbmBGJ1wxsaJJ527JK//LJ2VdgCAbp0/fgCADZ7FqKKALp4fhgCAMZ7bwKGDup4tKdP/1p6NjQCAGJ9iQ93+HJ/+unGCHp8g0nDDLZ+xyzyu2p8zlQCAC6CWR93+MqANsDSBfqAynACArqDTbD/0OKH6ojeAiaFLegCAjKG6IPX/lqFjcwCAxKE+gQCAHaLZxQCGZKJ/ttiBpaJ2qsGABqMTZxn8MKO1vhiDX6NfiACAcaOLS93+s6O5jwCAm6RRzL6cIqVSKQAAf6VkQ93+lqVglwCA16XYJAAACKbUeQCAF6YocmOBLaYhngOAPKbHsnOBP6aLgQCAUaYQpV6Alqbrw5CEuqY0rOSAwKauumOCSaewa6L7maePR93+Z6j1iadif6iKkdZtfKmPIAAAPapmZk/7wKqAS93+YKtPKQAAx6tSQ93+a6yobjH7rqz2jvVYcK2blu5W2q27JAAAs65SR93+6K4gahX7N6/snBJV5LA3IAAAZbFxKQAAZrERk4uwh7EIS93+yLEzQ93+3LHGZRb7+bE8pB1TOrMFbhr7TrQ9mUJVd7R8n+lTOrWpJAAAQrUlqxFSKrYKR93+WrZ/YTCLe7a8jg/KxraaaVL7xrYokwvL1raGW0SKG7dqKsL/ILeSQd70fLfCVU6Jj7e/S53wy7ezHwAA4Le4UFmI8reJpT9SgbjassNRUbl/nmJTibkeb56OBLqPPNmEI7r1ZEmNM7qVNoaEVLpyMEmEpbrfiuTHvbrErXNSF7unXqmKGLsSJwAAKru/Q8y5Urv+V6GJQbzruftMbbz+Tx2IcLyMj3jI6rxYSXON/bw1qUdSHL3qIgAATr3cK3KEf71IhvbFsL2towNSH761aQLVmb7iPxSFrb5YtPBP0L6qb2KN1b7RHm8A2r4bVQ6JDr9WOaSEQL+ZMlmEZL9mXEGKsb+6YhyLlsBDwEVE38DmrqlRQMFhiJjFv8EAgqjD3sHsjFTG6sGcUCGI+8GIRJaFBcKuKx6EE8IKJl54NsK3StuGdcLVV3WJmsJKqWJSwMIxujpJXsOgZnT6Y8OlPeKE+MPKNoGEOMR7MESEScQBbX79hcTKH2aAjsTrXVyK9cRNtBVN4MV9xc45AMZ+fdDANcb4VQuJc8aBg7PCvMb6TrCHAsf+iAXEBMe3rnlPLMcZSC+GScc2v0k+cce7Y5D8g8dzQS2F9Mc8KxmEGchzJN6DMcg7OqqEoMiKMlWEJcnYaAn/R8kvudZDj8kWeCK+usqabXv/lMuQs9dHxMtNgAjAEMxTe4G+KcxlhUfBNMzuyCQyYMyLw5wzos1mZPL/2c3Wc0689c21vRY39M9IaQAAO9AouGI7u9DUbvT1SdGidlG8ctHCezi9gdEMgYO+M9IEww0tqNIMya4q4dM5YwAAUdQXvSUyb9W7cXLQItbrawAAVtZiZwAAxtYPfFi8QNe9diW8o9dbwpQpnNi2x/IjutqwYwAAhtvAbQAANd2iaAAAuxX5yjb/JBfExjb/TRc2zzb/jhzwxTX/AB0Z0DX/mR0WyzT/RSJXxjL/GCPizzL/eyUsyzD/IijMIgj/bSg2xi//1intzy7/4in0Jwj/xSzcHgf/GS0Byy3/xi4wxiz/uTB0zyv/wDAUKQX/WzGwIwT//zSFxSn/ZDV3yin/8TXSHgD/fjdbzyj/HjhqKP/+qjpWI/3+njvhxSb//zu9VkR9LTwZT8V9LzwRQuN+YTxXSFd+6zxuX998TT3QZmF8qz0cbnt7DD5fdbp6Hj6lzyX/TD6+yiX/WD4dPfh+RD/THvn+cz+8g7N5rz/CWRl9zD8MfCZ62j9IKPn+D0B0UoZ9s0D0Sht+KkGbQ8h+QELLZJJ8Y0IlPPh+fkIObK573kJuXuV830L/iJ558kJCdMp6FkPHxSP/tEOKI/b+3EMQVzx9IEQygcl5PUThT7N9/URCzyL/R0W6SE1+E0akOvh+SkapQpaTFEfeeiN3Q0dHyiH/fkcAaCl8mkdkbl97rEemYch8ukdCWwR92Ecaip55B0jNHvP+MUheKPP+MUiTVF99UEhudLx6WEjtPQp/W0jqTdd92EjVgrB5m0rCR5H9mkuXxR//0ktgPRXbCUwNQgD+JUyQI/D+YkwkfpVcekyATO59gkxHWCZ9hUwuUoN9iUz8zh//m0wOiJ55qUw2XuR8z0xMZJZ83UxJatd7NU3ddjgBTU10cB57xE6gght5dE8vRQ3+sU8zkiBFD1Axyh7/YVDRHu3+a1AOKO3+xVCEeyr/IFGwPhb+uFGtSBf+WVKemTNMIFPXdSr/KlPwQR/+PVRtI+r+U1SwxRz/g1Qjzxz/i1TCoHZUHFUclSxK+1VGRS7+h1ZKp5xaqFaqeSr/qVZVfir/f1eEPjj+tlc4rgdhMFjDHuf+M1gKKOj+SVhmnXpSgFigSD3+y1j7tEtmzliwyhr/nVnHQUX+AVp5dSr/OFp/mBJQz1tZI+X+1lvhoz9ZM1z8RFb+RVxNqydfbFzGxRn/oVz8eSr/uFyKuaNmPF1Hzxj/iV14sm1l+F1dPmT+hV5XnWlWkV5jSGf+qF4Pfir/gl/aJ+P+ll+8HuP+H2CAdSr/WmCxQXb+EGHWqYhfMWGKyhf/lGFduqNmJWIqou9agmL0RIj+hmKsshRm42Ibeir/KWM5I+D+WGScxRb/eWR/Ppr+y2QvSJv+umUUzxX/22XGdSr/32XRrgdl+mWZpoBfFWY9fir/KGaHuaNme2aeJ97+k2a2Ht7+rWfGQrf+rWizeir/PGk/yhT/fmk4tqNmoGllq2VkImp3R87+LGoXI9z+BGuGPtn+LWsCdSr/nWtssaNm2GtNxRP/zGy6eCr//2wIKNv+Qm1eHtr+zm3ofSr/023qQvb+6G3WzhL/pG+bRwr/ZXDjJNn+6nAYyhH/7nBvdSr/CXE9Idj+9XGHPiX/FXIoeir/GXPwxBD/uHPpQjr/SHT/J9b+83SBHtb+CHUNfir/X3W6R07/iHWyzg//IXZ5dSr/C3dtI9H+TndRyAz/A3jNeSr/InmNQ4D/L3m2PoH/bXp6J7r+uHpmy/v+BnuvHbP+ZHu0xPf+hHvMR6D/jnttdSr/lnvcfSr/KnwHIaj+dn2Pz+r+L36OeSr/kn7hQsz/r34uJJH+NoCTx9r+UoCBPuP/y4BizNf+24DMJ4H+b4GBR+//c4EsdSr/mIHYHXr+54GgfSr/6IMXIWz+XYRkw2D0kIRheSr/lYTnQv//S4WAJGX+r4XxysH+VIZez7/+CYdJPgAASIfHJ1z+aoeaRwAAeodWx7r+l4f+dCr/yocivd2vYYhyfSr/v4jsHVb+4YnwtQ2uv4roQgAAGotgIlD+KosqeSr/N4tKxK/+Souhy6/+j4xyr0esyowAJ07+I41CuVCubI2XRwAAnY1XPgAAN44Xz6n+PY76dCr/e44MyKj+9o5wfSr/Ho8PqEqqW4/pHU3+L5HsQgAAWZHKs5qshZFbxKT+AZJjIk/+DJJFeSr/HpKZy6T+I5JRJ0/+MJKfrAeraZIuoV6oS5PERwAA4pM1PgAAEZUJdSr/I5WDmpKmPJXyx6P+c5X5zqP+vZUnpiipJZZ2fSr/WJZ8HVv+sJZ9rr6qgpe5Jl/+ipfvQgAAupf8w6X+u5eTk7qkopjFRwAAyZi1IWb+LJlyy6b+d5lWeSr/kpmYn0inu5mTPQAAPpogjOSinppcqPWop5u2x6r+1Zs3dSr/5Jt+mHSlcpz2zqv++5xvJ3/+K53tQAAAmp3zSAAAq52NkHejuZ0sfR//051AHYf+Ep7tw6/+mJ7dRAAAoJ7ZolGnsp78Ioz+3J5miHqiIKAFPQAAO6BQy7X+NqGznLulo6EWgmKJw6GJlO+j26G8c/3kBKLzeCr/JaKMx7z++KLRH7X+GaNhJ7X+SaMsjYyiTKPzSJf/UqOmbSGHe6PYQAAAlKMgZ22Gm6PjzsH+/KNxYJqFeaQeWh6FnqSXw8b+CaUZVN+EDaXUhZCNDqWcRAAAQqV7TreEUKVqftuK4aWclx2kDaZJI9b+OKbbPAAAhKbjHN7+z6Yuc+iHfKdQy9L+1qdCa9iG5afzY/+FV6hLS6KEaqhtx9f+d6g6XUiFlqiMkKCiuKhgiTaQ76i8VvSENqmSeXWMbKmMUMKEg6naRjLUu6k6Jwb/8akOQQAAsKpcgb6I2qqzzuX+36pdcFeH8arGw+b+watWZ2GG0Kt5POf3AazkISf/ZaxMYISFqqxUWQyFJK05S6CEKq1tUs2EQq2MHD3/gq3ziCaJ1K1hdceHR67VQ0+BVK5Iyfv+qq5mbOeGv68ffWWIFrBqZPqFGrA9J2r/c7Ckg9GIfrCxXDeFibALxAv/jLBzPR6DzbAFVumE+7BgT7eEEbEizg7/QLFbSI6Ez7GZH4f/Y7Lud/OHm7IxcViHZLPyarSGKLTGQEKEM7SdI7P/UbQMZQWGgLQbX16F3LTKWAKFCrWiUsyEDbVJyS7/ELWVTKWEPbVcRoSEmrXxG8//HLbWwzj/WrfEzkP/bbfWJ+j/Jrn0H/j/trsCx23/OLxNy3L/TLzPwnX/Y7wHJAAAkL3UGwAAfL4uz4z/E79LKAAAzsDvHwAAPcJxw7f/isK7yLn/VMSXJAAAzcQxztf/bMU/GwAAjsYbKQAAxceYIAAAR8hRw/f/Ncn+yPv/XMvXzv//AMysJgAACMy1HAAAK87zIQAASs7ZwwAAzc/pyQAAXdKczwAA9tPRwQAAsdWJxgAA+9Y5ywAAw9nwzwAAyNp0wgAArd3VxgAA8N3IywAA' };
+    const raw = new DataView(Uint8Array.from(atob(WORDMARK.data), (c) => c.charCodeAt(0)).buffer);
+    const list = Array.from({ length: raw.byteLength / 6 }, (_, i) => ({
+      char: i < WORDMARK.first ? 0 : 1,
+      x: raw.getUint16(i * 6, true) / 512 - 10,
+      y: raw.getUint16(i * 6 + 2, true) / 512 - 10,
+      a: raw.getUint16(i * 6 + 4, true) / 65535 * Math.PI,
+    }));
+    list.forEach((s, i) => {
+      s.r = (i * 0.7548776662) % 1;
+      s.q = (i * 0.5698402910) % 1;
+      s.a += (s.r - .5) * .9 + (s.q < .5 ? Math.PI : 0);
+      s.dx = s.dy = s.vx = s.vy = 0;
+      s.hop = null;
+    });
+
+    let w = 0, h = 0, dpr = 1, unit = 1, img = null, raf = 0, last = 0, born = 0, visible = true;
+    const mouse = { x: -1e4, y: -1e4 };
+
+    function resize() {
+      if (!canvas.clientWidth) return;
+      const outer = canvas.getBoundingClientRect(), r = box.getBoundingClientRect();
+      w = outer.width; h = outer.height;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      // 哪种排法字更大就用哪种。
+      const GAP = 10, row = Math.min(r.width / (200 + GAP), r.height / 100), col = Math.min(r.width / 100, r.height / (200 + GAP));
+      const down = col > row;
+      unit = Math.max(row, col);
+      const left = r.left - outer.left + (r.width - unit * (down ? 100 : 200 + GAP)) / 2;
+      const top = r.top - outer.top + (r.height - unit * (down ? 200 + GAP : 100)) / 2;
+      for (const s of list) {
+        s.hx = left + (s.x + (down ? 0 : s.char * (100 + GAP))) * unit;
+        s.hy = top + (s.y + (down ? s.char * (100 + GAP) : 0)) * unit;
+      }
+      const size = unit * 1.36 * Math.sqrt(WORDMARK.cell) * dpr;
+      img = ['#2C4C15', '#33561A', '#3D661E', '#2C4C15', '#33561A'].map((color, i) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = Math.ceil(size * 1.1);
+        const g = c.getContext('2d');
+        g.translate(c.width / 2, c.height / 2);
+        g.scale(size / 24, size / 24);
+        paintBean(g, color, i > 3);
+        return c;
+      });
+      request();
+    }
+
+    // 颠绿豆：每粒按抛物线飞起、翻滚，落回原位后再小跳一下。长度以格子为单位，时间以秒为单位。
+    const GRAVITY = 480;
+    const airtime = (height) => 2 * Math.sqrt(2 * height / GRAVITY);
+
+    function hopAt(s, now) {
+      const { t0, height, turns, drift } = s.hop, t = (now - t0) / 1000;
+      if (t <= 0) return { x: 0, y: 0, turn: 0 };
+      const up = airtime(height), small = airtime(height * .1);
+      if (t < up) return { x: drift * Math.sin(t / up * Math.PI), y: -GRAVITY * t * (up - t) / 2, turn: turns * 2 * Math.PI * t / up };
+      if (t < up + small) return { x: 0, y: -GRAVITY * (t - up) * (up + small - t) / 2, turn: 0 };
+      return null;
+    }
+
+    // 让第 char 个字在 at 时刻（performance.now 的时间）被颠起来。
+    function toss(char, at) {
+      if (reduced.matches) return;
+      const now = performance.now();
+      for (const s of list) {
+        // 还在空中的继续飞完，只颠已经落下的。
+        if (s.char !== char || (s.hop && hopAt(s, now))) continue;
+        const a = Math.random(), b = Math.random();
+        s.hop = {
+          t0: at + Math.abs(s.x - 50) * 1.3 + b * 45,
+          height: 8 + 28 * a * a + s.y * .06,
+          turns: (b < .5 ? -1 : 1) * (a > .5 ? 2 : 1),
+          drift: (s.x - 50) * .1 + (b - .5) * 8,
+        };
+      }
+      request();
+    }
+
+    function draw(now) {
+      raf = 0;
+      if (!born) born = reduced.matches ? -1e6 : now;
+      const dt = Math.min(2, (now - last) / 16.7 || 1);
+      last = now;
+      const reach = unit * 13;
+      const damp = Math.pow(.84, dt);
+      let busy = false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const s of list) {
+        const mx = s.hx + s.dx - mouse.x, my = s.hy + s.dy - mouse.y, d = Math.hypot(mx, my);
+        if (d < reach && !reduced.matches) {
+          const f = (1 - d / reach) * unit * .55 * dt;
+          s.vx += mx / (d || 1) * f;
+          s.vy += my / (d || 1) * f;
+        }
+        s.vx = (s.vx - s.dx * .07 * dt) * damp;
+        s.vy = (s.vy - s.dy * .07 * dt) * damp;
+        s.dx += s.vx * dt;
+        s.dy += s.vy * dt;
+        if (Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.dx) + Math.abs(s.dy) > .05) busy = true;
+        // 入场：绿豆从上方撒下来，落到各自的位置。
+        const t = Math.min(1, Math.max(0, (now - born - s.q * 420 - s.char * 160) / 620));
+        if (t < 1) busy = true;
+        const k = Math.pow(1 - t, 3);
+        const hop = s.hop && hopAt(s, now);
+        if (hop) busy = true; else s.hop = null;
+        const x = s.hx + s.dx + (s.r - .5) * unit * 60 * k + (hop ? hop.x * unit : 0);
+        const y = s.hy + s.dy - (s.hy + unit * 8) * k + (hop ? hop.y * unit : 0);
+        const a = s.a + k * 5 + (s.dx + s.dy) * .03 + (hop ? hop.turn : 0), c = Math.cos(a), n = Math.sin(a);
+        // 翻滚时绿豆会侧过身，看起来变窄。
+        const thin = hop ? .5 + .5 * Math.abs(Math.cos(hop.turn * 1.5)) : 1;
+        ctx.setTransform(c * thin, n * thin, -n, c, x * dpr, y * dpr);
+        const pic = img[Math.floor(s.r * img.length)];
+        ctx.drawImage(pic, -pic.width / 2, -pic.height / 2);
+      }
+      if (busy) request();
+    }
+    const request = () => { if (!raf && visible && img) raf = requestAnimationFrame(draw); };
+
+    const hero = $('hero');
+    hero.addEventListener('pointermove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+      request();
+    });
+    for (const type of ['pointerleave', 'pointercancel']) hero.addEventListener(type, () => { mouse.x = mouse.y = -1e4; request(); });
+    onResize(box, resize);
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; request(); }).observe(hero);
+    new IntersectionObserver(([e]) => {
+      $('top').classList.toggle('solid', !e.isIntersecting);
+      document.querySelector('meta[name="theme-color"]').content = e.isIntersecting ? '#B9D86C' : '#FFFFFF';
+    }, { rootMargin: '-64px 0px 0px' }).observe(hero);
+
+    return { toss };
+  })();
+
+  /* ---------- 播放 ---------- */
+  let audio = null, source = null;
+
+  function stop() {
+    if (source) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+      source = null;
+    }
+    seeds.follow(null);
+    speakBtn.classList.remove('playing');
+    $('speakLabel').textContent = '播放';
+  }
+
+  function openAudio() {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { audio = new AC({ sampleRate: SR }); } catch (_) { audio = new AC(); }
+    }
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+  }
+
+  function startSource(pcm, from = 0) {
+    const buf = audio.createBuffer(1, pcm.length, SR);
+    buf.copyToChannel(pcm, 0);
+    source = audio.createBufferSource();
+    source.buffer = buf;
+    source.connect(audio.destination);
+    source.onended = stop;
+    const start = audio.currentTime - from * buf.duration;
+    source.start(0, from * buf.duration);
+    return { start, duration: buf.duration };
+  }
+
+  // 找出两个字各自开口的时刻（秒）：第一个是声音刚起来的地方，第二个是中段最安静的地方。
+  function twoOnsets(pcm) {
+    const BIN = SR / 100, env = [];
+    for (let i = 0; i + BIN <= pcm.length; i += BIN) {
+      let sum = 0;
+      for (let j = i; j < i + BIN; j++) sum += pcm[j] * pcm[j];
+      env.push(Math.sqrt(sum / BIN));
+    }
+    const floor = Math.max(...env) * .12;
+    const first = env.findIndex((v) => v > floor);
+    let last = env.length - 1;
+    while (last > first && env[last] <= floor) last--;
+    let second = Math.round(first + (last - first) * .3);
+    for (let i = second; i < first + (last - first) * .7; i++) if (env[i] < env[second]) second = i;
+    return [first / 100, second / 100];
+  }
+
+  // 念出“绿豆”，念到哪个字就把哪个字的绿豆颠起来。
+  let nameSeq = 0;
+  async function sayName() {
+    stop();
+    openAudio();
+    const mine = ++nameSeq;
+    try {
+      const out = await toPcm(await toReading('绿豆', 'hanzi'), 1);
+      if (!out || mine !== nameSeq) return;
+      stop();
+      const { start } = startSource(out.pcm);
+      const lag = audio.outputLatency || 0, now = performance.now();
+      twoOnsets(out.pcm).forEach((at, char) => logo.toss(char, now + (start + at + lag - audio.currentTime) * 1000));
+    } catch (e) { console.error(e); }
+  }
+
+  async function play(from = 0) {
+    nameSeq++;
+    stop();
+    openAudio(); // 必须在点击事件里同步调用，否则 Safari 不允许出声
+    if (!await synthesize()) return;
+    stop();
+    const { pcm } = result;
+    const { start, duration } = startSource(pcm, from);
+    seeds.follow(() => Math.min(1, (audio.currentTime - start) / duration));
+    speakBtn.classList.add('playing');
+    $('speakLabel').textContent = '停止';
+  }
+
+  function wav(pcm) {
+    const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    const str = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVEfmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    str(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+    pcm.forEach((v, i) => dv.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, v)) * 32767), true));
+    return new Blob([dv], { type: 'audio/wav' });
+  }
+
+  /* ---------- 体积 ---------- */
+  // 第一次滚动到这里时，先落下一粒，再把 Piper 那一堆倒出来
+  (() => {
+    const canvas = $('pile'), ctx = canvas.getContext('2d'), N = Math.round(PIPER_BYTES / MODEL_BYTES);
+    const SHADES = ['#2C4C15', '#33561A', '#3D661E', '#48752A'];
+    let w = 0, h = 0, dpr = 1, size = 10, beans = [], sprites = [], raf = 0, born = 0;
+    const noise = (i) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+    function layout() {
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      if (!w) return;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const left = w * .26, cx = left + (w - left) / 2, half = (w - left) / 2 - 4, tall = Math.min(h * .86, half * .92);
+      // 从地面一排排往上码，堆成中间高、两边低的样子；豆子的大小取刚好能码下 N 粒的那个
+      const heap = (s) => {
+        const out = [], stepX = s * .8, stepY = s * .54;
+        for (let r = 0; ; r++) {
+          const up = s * .36 + r * stepY, t = up / tall;
+          if (t >= 1) break;
+          const reach = half * Math.pow(1 - t, .8) * (1 - .12 * Math.sin(t * Math.PI));
+          const n = Math.floor(reach / stepX);
+          for (let c = -n; c <= n; c++) out.push([cx + (c + (r % 2 ? .5 : 0)) * stepX, h - up]);
+        }
+        return out;
+      };
+      let lo = 2, hi = 40;
+      for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (heap(mid).length >= N) lo = mid; else hi = mid; }
+      size = lo;
+      beans = heap(size).slice(0, N).map(([x, y], i) => ({
+        x: x + (noise(i) - .5) * size * .4, y: y + (noise(i + 5e3) - .5) * (y > h - size * .5 ? 0 : size * .3),
+        a: (noise(i + 1e4) - .5) * 1.9, pic: Math.floor(noise(i + 2e4) * 8), at: 500 + i / N * 1500 + noise(i + 3e4) * 260,
+      }));
+      beans.unshift({ x: left / 2, y: h - size * .34, a: 0, pic: 1, at: 0 });
+      sprites = Array.from({ length: 8 }, (_, i) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = Math.ceil(size * dpr * 1.1);
+        const g = c.getContext('2d');
+        g.translate(c.width / 2, c.height / 2);
+        g.scale(size * dpr / 24, size * dpr / 24);
+        paintBean(g, SHADES[i % 4], i % 3 === 1);
+        return c;
+      });
+      request();
+    }
+
+    function draw(now) {
+      raf = 0;
+      const t = reduced.matches ? 1e6 : now - born;
+      let busy = false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const b of beans) {
+        const k = Math.min(1, (t - b.at) / 420);
+        if (k < 1) busy = true;
+        if (k <= 0) continue;
+        const y = b.y - (1 - k * k) * (b.y + size), a = b.a + (1 - k) * 4, c = Math.cos(a), s = Math.sin(a), pic = sprites[b.pic];
+        ctx.setTransform(c, s, -s, c, b.x * dpr, y * dpr);
+        ctx.globalAlpha = Math.max(0, Math.min(1, y / 50)); // 从标题下面慢慢显出来
+        ctx.drawImage(pic, -pic.width / 2, -pic.height / 2);
+      }
+      ctx.globalAlpha = 1;
+      if (busy) request();
+    }
+    const request = () => { if (!raf && born) raf = requestAnimationFrame(draw); };
+
+    onResize(canvas, layout);
+    new IntersectionObserver(([e], self) => {
+      if (!e.isIntersecting) return;
+      self.disconnect();
+      born = performance.now();
+      request();
+    }, { threshold: .4 }).observe(canvas);
+  })();
+
+  $('bars').innerHTML = RIVALS.map(([name, mb, size]) =>
+    `<li>${name}<div><i style="width:calc((100% - 72px) * ${(mb / RIVALS[0][1]).toFixed(4)})"></i><b>${size}</b></div></li>`).join('')
+    + `<li class="ours">绿豆 TTS<div><svg viewBox="-10.5 -7.6 21 15.2" aria-hidden="true">${BEAN}</svg><b>89<em>KB</em></b></div></li>`;
+
+
+  /* ---------- 交互 ---------- */
+  function fitInput() {
+    input.style.height = 'auto';
+    const full = input.scrollHeight;
+    input.style.height = `${full}px`;
+    input.style.overflowY = input.clientHeight < full - 1 ? 'auto' : 'hidden';
+    for (const b of $('samples').children) b.setAttribute('aria-pressed', String(b.dataset.text === input.value.trim()));
+  }
+
+  function setText(text) {
+    input.value = text;
+    fitInput();
+  }
+
+  function setG2p(key) {
+    g2pKey = key;
+    document.querySelector(`input[name="g2p"][value="${key}"]`).checked = true;
+    input.placeholder = key === 'off' ? '例如 zao3 shang4 hao3' : '输入想听的中文';
+  }
+
+  $('samples').innerHTML = SAMPLES.map(([name, text]) => `<button type="button" data-text="${text}">${name}</button>`).join('');
+  $('samples').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (g2pKey === 'off') setG2p('hanzi');
+    hanziBackup = null;
+    setText(b.dataset.text);
+    if (ready) play();
+  });
+
+  let timer = 0;
+  input.addEventListener('input', () => {
+    fitInput();
+    stop();
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (ready) synthesize(); }, 180);
+  });
+  input.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && ready) { e.preventDefault(); play(); }
+  });
+
+  $('nameBtn').addEventListener('click', sayName);
+  speakBtn.addEventListener('click', () => (source ? stop() : play()));
+  seeds.canvas.addEventListener('click', (e) => { if (result) play(seeds.fraction(e.clientX)); });
+
+  // 拖动语速时只改数字，松手后按新的语速重新合成；正在播放就从头再放一遍
+  const showSpeed = () => { $('speedText').textContent = `${speed().toFixed(2)}×`; };
+  $('speed').addEventListener('input', showSpeed);
+  $('speed').addEventListener('change', () => {
+    if (!ready) return;
+    if (source) play(); else synthesize();
+  });
+
+  // 切到拼音输入时，把当前文字换成对应的拼音；没有改动就切回来时恢复原文。
+  $('g2pGroup').addEventListener('change', async (e) => {
+    const prev = g2pKey, key = e.target.value;
+    stop();
+    setG2p(key);
+    const text = input.value.trim();
+    if (key === 'off' && HANZI.test(text)) {
+      try {
+        const reading = (await toReading(text, prev)).trim();
+        if (g2pKey !== 'off' || input.value.trim() !== text) return;
+        hanziBackup = { text, reading };
+        setText(reading);
+      } catch (err) { console.error(err); }
+    } else if (key !== 'off' && prev === 'off' && hanziBackup && hanziBackup.reading === text) {
+      setText(hanziBackup.text);
+      hanziBackup = null;
+    }
+    if (ready) synthesize();
+  });
+
+  dlBtn.addEventListener('click', async () => {
+    if (!await synthesize()) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(wav(result.pcm));
+    a.download = 'lvdou-tts.wav';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  });
+
+  let lastWidth = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; fitInput(); } });
+
+  (async () => {
+    // 浏览器刷新后可能保留表单状态，以页面上实际选中的为准。
+    showSpeed();
+    setG2p(document.querySelector('input[name="g2p"]:checked').value);
+    fitInput();
+    try {
+      await Promise.all([getEngine(TTS), getEngine(G2P)]);
+      ready = true;
+      speakBtn.disabled = $('nameBtn').disabled = false;
+      synthesize();
+    } catch (e) {
+      console.error(e);
+      perf.textContent = '模型加载失败，请检查网络后刷新页面。';
+    }
+  })();
+})();
+</script>
+</body>
+</html>
