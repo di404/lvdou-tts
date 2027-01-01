@@ -41,3 +41,7 @@ scripts/evaluate.sh runs/名称/last.pt 5 runs/名称/test
 训练中断后，重新运行同一条命令可以接着训练。模型结构见 [docs/design.md](docs/design.md)，实验记录见 [docs/experiments.md](docs/experiments.md)。
 
 BZNSYP 语料仅限非商业用途，商用前请自行确认授权。
+
+## 许可证
+
+源码及相关文档采用 [MIT 许可证](LICENSE)。语音模型、拼音模型及其网页副本不属于 MIT 授权范围，详见 [模型授权说明](MODEL_LICENSE.md)。语音模型基于标贝 BZNSYP 语料训练，暂限非商业用途。
