@@ -1,5 +1,5 @@
 // 各部分共用的绘图和播放工具，以及会说话的绿豆
-import { SR, clamp, wav } from './engine.js?v=14';
+import { SR, clamp, wav } from './engine.js?v=15';
 export { clamp };
 export const $ = (id) => document.getElementById(id);
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)');

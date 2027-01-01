@@ -1,5 +1,5 @@
 // 由绿豆排成的语音波形
-import { $, onResize, reduced, paintBean } from './bean.js?v=14';
+import { $, onResize, reduced, paintBean } from './bean.js?v=15';
 
 export const seeds = (() => {
   const canvas = $('wave'), ctx = canvas.getContext('2d');

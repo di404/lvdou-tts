@@ -36,7 +36,7 @@ for (const text of samples) {
 }
 
 const hello = await toReading('你好，我是绿豆。');
-const dictCheck = await toReading('上山打老虎，可以理解，总统府，恐吓，吐血。', true);
+const dictCheck = await toReading('上山打老虎，可以理解，总统府，恐吓，吐血。');
 assert.equal(dictCheck, 'shang4 shan1 da3 lao2 hu3 _ ke2 yi3 li2 jie3 _ zong2 tong2 fu3 _ kong3 he4 _ tu4 xie3 _', `词库拼音结果异常：${dictCheck}`);
 for (const v of VOICES) check((await say(hello, v.v)).pcm, v.name);
 for (const place of ['phone', 'cave', 'horn']) check((await say(hello, Object.assign({}, PLAIN, { place }))).pcm, place);

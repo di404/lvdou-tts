@@ -1,7 +1,7 @@
 // 唱歌和说唱
-import { $, DEEP, INK, LEAF, MID, box, choices, clamp, download, lerp, mascot, player, reduced, setPlaying, surface, text } from './bean.js?v=14';
-import { FPS, LEAD, PLAIN, SR, degree, drum, labels, pluck, rap, sing, syllablesOf, tick, toReading, tts, voiceOf, wav } from './engine.js?v=14';
-import { BLANK, SONGS, chordsOf, harmony, openSong, randomSong, warp } from './songs.js?v=14';
+import { $, DEEP, INK, LEAF, MID, box, choices, clamp, download, lerp, mascot, player, reduced, setPlaying, surface, text } from './bean.js?v=15';
+import { FPS, LEAD, PLAIN, SR, degree, drum, labels, pluck, rap, sing, syllablesOf, tick, toReading, tts, voiceOf, wav } from './engine.js?v=15';
+import { BLANK, SONGS, chordsOf, harmony, openSong, randomSong, warp } from './songs.js?v=15';
 
 const SINGERS = { lvdou: { shift: 0, tract: 1 }, child: { shift: 5, tract: 1.2 }, uncle: { shift: -12, tract: .85 }, robot: { shift: 0, tract: 1 } };
 const RAP = '我是绿豆个头很小\n说起话来一点不少\n不用联网不用排队\n打开网页马上就会';
