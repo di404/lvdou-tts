@@ -2,7 +2,8 @@
 export const SR = 24000, HOP = 256, FPS = SR / HOP;
 export const MODEL_BYTES = 89163;
 const TTS = { wasm: './lvdou.wasm?v=2', model: './models/lvdou.lvd', load: 'tts_load' };
-const G2P = { wasm: './g2p.wasm', model: './models/g2p.zg2u', load: 'g2p_load' };
+const G2P = { wasm: './g2p.wasm?v=2', model: './models/g2p.zg2u?v=2', load: 'g2p_load' };
+const G2P_DICT = { wasm: './g2p.wasm?v=2', model: './models/g2p-dict.zg2u?v=1', load: 'g2p_load' };
 const GAP = Math.round(SR * .18);  // 句与句之间的停顿
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const tick = () => new Promise((r) => setTimeout(r));
@@ -45,8 +46,8 @@ function passText(ex, text) {
 /* ---------- 拼音 ---------- */
 // 一句一句地处理，读音里用换行隔开
 export const sentences = (text) => text.match(/[^\n。！？!?]+[。！？!?]*/g) || [];
-export async function toReading(text) {
-  const ex = await getEngine(G2P);
+export async function toReading(text, dict = false) {
+  const ex = await getEngine(dict ? G2P_DICT : G2P);
   return sentences(text).map((s) => {
     const len = ex.g2p_convert(passText(ex, s));
     return len > 0 ? dec.decode(new Uint8Array(ex.memory.buffer, ex.g2p_out_ptr(), len)).trim() : '';

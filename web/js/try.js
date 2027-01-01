@@ -36,7 +36,7 @@ async function synthesize() {
   const mine = ++seq, content = input.value.trim(), v = Object.assign({}, voice);
   if (!content) { setResult(null); renderReading(''); perf.textContent = ''; return false; }
   try {
-    const reading = mode === 'off' ? content : await toReading(content);
+    const reading = mode === 'off' ? content : await toReading(content, mode === 'dict');
     if (mine !== seq) return null;
     renderReading(reading);
     const out = await say(reading, v, () => mine === seq);
@@ -219,7 +219,7 @@ $('g2pGroup').addEventListener('change', async (e) => {
   setMode(key);
   if (key === 'off' && /[\u3400-\u9fff]/.test(content)) {
     try {
-      const reading = (await toReading(content)).trim();
+      const reading = (await toReading(content, prev === 'dict')).trim();
       if (mode !== 'off' || input.value.trim() !== content) return;
       backup = { content, reading }; input.value = reading; fit();
     } catch (err) { console.error(err); }
@@ -245,7 +245,7 @@ function restore() {
     const o = unpack(m[1]);
     if (typeof o.t !== 'string') return;
     input.value = o.t.slice(0, 600);
-    setMode(o.m === 'off' ? 'off' : 'hanzi');
+    setMode(o.m === 'off' || o.m === 'dict' ? o.m : 'hanzi');
     // 网址可能被改过，数值限制在旋钮的范围里
     voice = Object.assign({}, PLAIN);
     for (const [key, , a, b] of KNOBS) if (o.v && Number.isFinite(o.v[key])) voice[key] = clamp(o.v[key], Math.min(a, b), Math.max(a, b));
