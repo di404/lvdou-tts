@@ -6,7 +6,7 @@
 
 模型文件是 [lvdou-89kb.lvd](models/lvdou-89kb.lvd)。它在 100 句测试文本上的汉字识别错误率是 2.82%，UTMOS 3.38，NISQA v2 4.32，和其他模型的对比见 [eval/README.md](eval/README.md)。
 
-模型的输入是拼音，网页里的汉字转拼音用的是[芝麻 TTS](https://github.com/di404/zhima-tts) 的模型。
+模型的输入是拼音。网页里的汉字转拼音用 [pypinyin](https://github.com/mozillazg/python-pinyin) 的字典压成一张 28 KB 的表（`web/models/g2p.bin`），再加上二字词的多音字规则，由 `scripts/build_g2p.py` 生成。
 
 ## 本地运行
 
