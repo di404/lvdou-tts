@@ -1,10 +1,10 @@
 // 改了样式或脚本，要把这里和 index.html 里的版本号一起加一，浏览器才不会用缓存里的旧文件
-import { $, player } from './bean.js?v=8';
-import { SR, load, say, toReading } from './engine.js?v=8';
-import { logo } from './hero.js?v=8';
-import * as speak from './try.js?v=8';
-import * as song from './song.js?v=8';
-import './scale.js?v=8';
+import { $, player } from './bean.js?v=14';
+import { SR, load, say, toReading } from './engine.js?v=14';
+import { logo } from './hero.js?v=14';
+import * as speak from './try.js?v=14';
+import * as song from './song.js?v=14';
+import './scale.js?v=14';
 
 // 找出两个字各自开口的时刻（秒）：第一个是声音刚起来的地方，第二个是中段最安静的地方
 function twoOnsets(pcm) {

@@ -2,7 +2,7 @@
 import fs from 'fs';
 import assert from 'assert';
 import { SR, FPS, LEAD, MODEL_BYTES, PLAIN, VOICES, degree, rap, say, setReader, sing, syllablesOf, toReading, tts } from '../web/js/engine.js';
-import { SONGS, harmony, randomSong } from '../web/js/songs.js';
+import { BLANK, SONGS, chordsOf, harmony, openSong, randomSong, warp } from '../web/js/songs.js';
 process.chdir(new URL('..', import.meta.url).pathname.split('/').map(decodeURIComponent).join('/'));
 
 // 网页脚本和样式的版本号要一起改，否则浏览器会把缓存里的旧文件和新文件混着用，或者把同一个模块加载两遍
@@ -47,13 +47,34 @@ for (const song of [...SONGS, ...Array.from({ length: 20 }, randomSong)]) {
   const list = [].concat(...song.lines), notes = list.map((n) => degree(n[0], song.key)), beats = list.map((n) => n[1]), total = beats.reduce((a, b) => a + b), py = syllablesOf(await toReading(song.lyrics));
   assert.equal(py.length, list.length, `${song.name} 的歌词和音符数量不同`);
   assert.equal(song.chords.length * 2, total, `${song.name} 的和弦长度不对`);
-  const h = harmony(song, notes, beats);
-  assert(notes.every((m, i) => h.high[i] > m && h.bass[i] < m), `${song.name} 的声部交叉`);
+  const chord = chordsOf(openSong(song)), on = beats.map((_, i) => beats.slice(0, i).reduce((a, b) => a + b, 0)), h = harmony(song.key, notes, on.map(chord));
+  for (let b = 0; b < total; b++) assert.equal(chord(b), song.chords[Math.floor(b / 2)], `${song.name} 没改过时和弦应该不变`);
+  assert(notes.every((m, i) => h.high[i] > m && h.low[i] <= m), `${song.name} 的声部交叉`);
+  assert(notes.every((m, i) => h.low[i] >= Math.min(49, m)), `${song.name} 的低声部太低`);
   if (song.id === 'random' ) continue;
   let k = 0;
   const pcm = sing(ex, song.lines.map((l) => l.map(() => py[k++]).join(' ')).join(' _ '), { notes, beats, bpm: song.bpm });
   check(pcm, song.name);
   assert(Math.abs(pcm.length / SR - LEAD / FPS - total * 60 / song.bpm) < .3, `${song.name} 的长度和乐谱对不上`);
+}
+// 改了长短以后，每个音的开头要能和原来的位置互相换算；很短和很长的音都要唱得出来
+{
+  const from = [1, 1, .5, 1.5, 2], to = [1, 3, .5, .5, 8], sum = (a, n) => a.slice(0, n).reduce((p, v) => p + v, 0);
+  for (let i = 0; i <= from.length; i++) { assert.equal(warp(sum(from, i), from, to), sum(to, i)); assert.equal(warp(sum(to, i), to, from), sum(from, i)); }
+  assert.equal(warp(2, to, from), 1 + 1 / 3);
+  for (const bpm of [60, 200]) {
+    const pcm = sing(ex, 'yi1 ke1 lv4 dou4 yuan2', { notes: [57, 59, 61, 62, 64], beats: to, bpm });
+    check(pcm, '改过长短的音');
+    assert(Math.abs(pcm.length / SR - LEAD / FPS - 13 * 60 / bpm) < .3, '改过长短以后总长度不对');
+  }
+}
+// 自由编辑：和弦跟着旋律挑；歌词写到输入框的上限也要能唱
+{
+  const free = openSong(BLANK);
+  free.notes = [[0, 1, 0], [2, 1, 0], [4, 2, 0], [3, 2, 0], [5, 2, 0], [6, 2, 0], [0, 2, 0]];
+  const chord = chordsOf(free);
+  assert.deepEqual([0, 2, 4, 6, 8, 10].map(chord), [0, 0, 3, 3, 4, 0]);
+  check(sing(ex, Array(240).fill('dou4').join(' '), { notes: Array(240).fill(57), beats: Array(240).fill(1), bpm: 200 }), '240 个字');
 }
 const line = syllablesOf(await toReading('我是绿豆个头很小'));
 check(rap(ex, line.join(' '), { onset: line.map((_, i) => LEAD + i * 16).concat(LEAD + 128), voice: PLAIN }), '说唱');

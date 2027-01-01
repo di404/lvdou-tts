@@ -1,5 +1,5 @@
 // 页头横幅：“绿豆”两个字用 892 粒绿豆排成
-import { $, onResize, reduced, paintBean } from './bean.js?v=8';
+import { $, onResize, reduced, paintBean } from './bean.js?v=14';
 
 export const logo = (() => {
   const canvas = $('logo'), box = $('word'), ctx = canvas.getContext('2d');

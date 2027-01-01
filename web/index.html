@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#B9D86C">
 <link rel="icon" type="image/svg+xml" href="./logo.svg">
 <link rel="preload" href="./fonts/title.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=8">
+<link rel="stylesheet" href="./style.css?v=14">
 </head>
 <body>
 <script>
@@ -78,13 +78,13 @@
   </section>
 
   <section class="song" id="song">
-    <div class="headline"><h2>它还会</h2><div class="switch" id="songKind" role="group" aria-label="唱法"></div></div>
+    <div class="headline"><h2>它还会</h2><div class="switch" id="songKind" role="group" aria-label="唱法"></div><button type="button" class="plain undo" id="songUndo" aria-label="撤销" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5 3.5 7.5l4 4M4 7.5h8a4.5 4.5 0 0 1 0 9H7"/></svg><span>撤销</span></button></div>
     <div class="pills slide" id="songList" role="group" aria-label="曲子"></div>
-    <div class="score"><canvas id="songCanvas" role="img" aria-label="乐谱，音符可以上下拖动"></canvas></div>
+    <div class="score"><canvas id="songCanvas" role="img" aria-label="乐谱，点一个字就从那里开始播放，音符上下拖动改音高，左右拖动改长短"></canvas></div>
     <div class="seg" id="songPages" role="group" aria-label="乐谱页" hidden></div>
     <div class="lyric">
-      <textarea id="songText" rows="1" spellcheck="false" maxlength="240"></textarea>
-      <div class="acts"><button type="button" class="go" id="songPlay" disabled><svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 4 15.8Z"/></svg><svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/></svg><span>播放</span></button><button type="button" class="plain" id="songSave" disabled>下载 WAV</button></div>
+      <textarea id="songText" rows="1" spellcheck="false" maxlength="240" placeholder="在这里写歌词"></textarea>
+      <div class="acts"><button type="button" class="go" id="songPlay" disabled><svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 4 15.8Z"/></svg><svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/></svg><span>播放</span></button><button type="button" class="plain" id="songTop" hidden>从头播放</button><button type="button" class="plain" id="songSave" disabled>下载 WAV</button></div>
     </div>
     <div class="console">
       <div class="seg" id="songSinger" role="group" aria-label="歌手"></div>
@@ -116,7 +116,7 @@
   <p>语音合成全部在你的浏览器里完成，使用标贝 BZNSYP 语料训练。</p>
 </footer>
 
-<script type="module" src="./js/main.js?v=8"></script>
+<script type="module" src="./js/main.js?v=14"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "960332b9762b499fab949942304231a8"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
