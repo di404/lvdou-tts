@@ -1,5 +1,5 @@
 // 各部分共用的绘图和播放工具，以及会说话的绿豆
-import { SR, clamp } from './engine.js?v=7';
+import { SR, clamp } from './engine.js?v=8';
 export { clamp };
 export const $ = (id) => document.getElementById(id);
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -106,13 +106,31 @@ function one(g, x, y, s, o, mouth, t, look, seed, tilt) {
 export const player = (() => {
   let audio = null, source = null, job = null, env = [], start = 0, length = 0;
   const cut = () => { if (source) { source.onended = null; try { source.stop(); } catch (_) { /* 已经停了 */ } source.disconnect(); source = null; } };
+  // 离开页面一段时间后，Safari 的 AudioContext 可能再也不出声，状态却仍是 running（WebKit 276016、276687、281566）。
+  // 从外面看不出它坏了，所以只要离开过，或者它的时钟停过，就换一个新的。
+  let away = false, seen = null;
+  const stuck = () => audio.state !== 'running' || !!seen && (performance.now() - seen[0]) / 1000 - (audio.currentTime - seen[1]) > .5;
   function open() {
+    if (audio && (away || stuck())) { audio.close().catch(() => {}); audio = null; }
+    away = false;
     if (!audio) {
       const AC = window.AudioContext || window.webkitAudioContext;
       try { audio = new AC({ sampleRate: SR }); } catch (_) { audio = new AC(); }
     }
     if (audio.state !== 'running') audio.resume().catch(() => {});
+    seen = null;
+    const mine = audio;
+    setTimeout(() => { if (audio === mine && mine.state === 'running') seen = [performance.now(), mine.currentTime]; }, 500);
   }
+  const leave = () => { away = true; };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) leave();
+    // 回来时声音已经被系统掐断，就结束这一段，按钮恢复成“播放”
+    else if (source && audio.state !== 'running') stop();
+  });
+  addEventListener('pagehide', leave); addEventListener('blur', leave);
+  // 拖完旋钮时浏览器不一定还允许出声，所以在按下的那一刻就换好
+  for (const type of ['mousedown', 'touchend', 'keydown']) addEventListener(type, () => { if (audio && away && !job) open(); }, true);
   function stop() { cut(); const j = job; job = null; if (j && j.onstop) j.onstop(); }
   // 从 from（0 到 1）开始放 pcm，放完后调用 onstop
   function start_(pcm, from) {
