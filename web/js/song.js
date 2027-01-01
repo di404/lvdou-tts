@@ -1,7 +1,7 @@
 // 唱歌和说唱
-import { $, DEEP, INK, LEAF, MID, box, choices, clamp, download, lerp, mascot, player, reduced, setPlaying, surface, text } from './bean.js';
-import { FPS, LEAD, PLAIN, SR, degree, drum, labels, pluck, rap, sing, syllablesOf, tick, toReading, tts, voiceOf, wav } from './engine.js';
-import { SONGS, harmony, randomSong } from './songs.js';
+import { $, DEEP, INK, LEAF, MID, box, choices, clamp, download, lerp, mascot, player, reduced, setPlaying, surface, text } from './bean.js?v=7';
+import { FPS, LEAD, PLAIN, SR, degree, drum, labels, pluck, rap, sing, syllablesOf, tick, toReading, tts, voiceOf, wav } from './engine.js?v=7';
+import { SONGS, harmony, randomSong } from './songs.js?v=7';
 
 const SINGERS = { lvdou: { shift: 0, tract: 1 }, child: { shift: 5, tract: 1.2 }, uncle: { shift: -12, tract: .85 }, robot: { shift: 0, tract: 1 } };
 const RAP = '我是绿豆个头很小\n说起话来一点不少\n不用联网不用排队\n打开网页马上就会';
@@ -100,10 +100,9 @@ const again = () => { take = null; s.request(); if (ready) play(); };
 
 /* ---------- 画面 ---------- */
 let geo = null;
-const NIGHT = '#1B2C0F', CELL = '#2C4419', PALE = '#DCEBB4';
+const CELL = '#DCEAB5', SUB = '#EBF2D9', SUB_ON = '#BDD68A', PALE = '#FFFFFF';
 const s = surface($('songCanvas'), (g, w, h, now) => {
   const live = player.owns(job) && player.fraction() > 0, beat = live ? (player.time() - T0) / beatSec() : -1, t = now / 1000;
-  g.fillStyle = NIGHT; g.fillRect(0, 0, w, h);
   if (kind === 'rap') drawRap(g, w, h, beat, t, live); else if (words.length) drawSong(g, w, h, beat, t, live);
   return player.owns(job) || !!drag;
 });
@@ -113,8 +112,8 @@ function drawSong(g, w, h, beat, t, live) {
   if (pages === 1) page = 0;
   $('songPages').hidden = pages === 1;
   const round = form === 'round', layers = round ? [parts[0]] : parts, ms = [].concat(...layers.map((p) => p.notes)), lo = Math.min(...ms), hi = Math.max(...ms);
-  const bw = w / per, x = (b) => (b - page * per) * bw, nh = form === 'chorus' ? 30 : clamp(h / 9, 32, 44), top = 78, row = Math.min(form === 'chorus' ? 9 : 17, (h - top - nh - 24) / Math.max(1, hi - lo)), off = (h - top - 24 - nh - row * (hi - lo)) / 2, y = (m) => top + off + (hi - m) * row;
-  for (let b = 0; b <= per; b += song.bar || 4) box(g, b * bw - .5, 0, 1, h, 0, '#2A4118');
+  const bw = w / per, x = (b) => (b - page * per) * bw, nh = form === 'chorus' ? 24 : clamp(h / 8, 30, 40), size = form === 'chorus' ? 15 : clamp(bw * .62, 19, 24), top = size * 2.5 + 16, row = Math.min(form === 'chorus' ? 9 : 17, (h - top - nh - 10) / Math.max(1, hi - lo)), off = (h - top - 10 - nh - row * (hi - lo)) / 2, y = (m) => top + off + (hi - m) * row;
+  for (let b = song.bar || 4; b < per; b += song.bar || 4) box(g, b * bw - .5, 0, 1, h, 0, '#E6ECDA');
   const on = [];
   list.reduce((a, n) => { on.push(a); return a + n[1]; }, 0);
   geo = { x, y, on, nh, list, hi, page, per };
@@ -124,9 +123,9 @@ function drawSong(g, w, h, beat, t, live) {
     let fill = 0, pop = 0;
     for (const q of round ? parts : [p]) { const b = beat - q.delay; fill = Math.max(fill, live ? clamp((b - on[i]) / n[1]) : 0); if (live && !reduced.matches) pop = Math.max(pop, Math.sin(Math.PI * clamp((b - on[i]) * 3)) * 4); }
     const yy = y(p.notes[i]) + pop, held = drag && drag.i === i && !v;
-    box(g, nx, yy, nw, nh, Math.min(10, nh / 2), held ? LEAF : CELL);
-    if (fill > 0) { g.save(); g.beginPath(); g.rect(nx, yy, nw * fill, nh); g.clip(); box(g, nx, yy, nw, nh, Math.min(10, nh / 2), v ? '#62833A' : MID); g.restore(); }
-    if (!v) { const c = words[i][1], z = Math.min(nh * .56, nw / (c.length > 1 ? c.length * .62 : 1.05)); text(g, c, nx + nw / 2, yy + nh / 2 + z * .36, z, held || fill > .5 ? INK : PALE, 600); }
+    box(g, nx, yy, nw, nh, Math.min(10, nh / 2), held ? LEAF : v ? SUB : CELL);
+    if (fill > 0) { g.save(); g.beginPath(); g.rect(nx, yy, nw * fill, nh); g.clip(); box(g, nx, yy, nw, nh, Math.min(10, nh / 2), v ? SUB_ON : MID); g.restore(); }
+    if (!v) { const c = words[i][1], z = Math.min(nh * .56, nw / (c.length > 1 ? c.length * .62 : 1.05)); text(g, c, nx + nw / 2, yy + nh / 2 + z * .36, z, INK, 600); }
   }));
   // 绿豆踩着音符跳
   parts.forEach((p, v) => {
@@ -137,31 +136,32 @@ function drawSong(g, w, h, beat, t, live) {
     if (round && !live && v) return;
     if (form === 'chorus' || v === 0 || round) {
       const c = Math.max(0, k), n = Math.min(list.length - 1, k + 1), jump = clamp(.3 / beatSec(), .2, list[c][1]), q = k < 0 || k >= list.length - 1 ? +(k < 0) : clamp((b - on[n] + jump) / jump), mid = (i) => x(on[i] + Math.min(1, list[i][1]) / 2);
-      const px = lerp(mid(c), mid(n), k < 0 ? 0 : q), py = lerp(y(p.notes[c]), y(p.notes[n]), k < 0 ? 0 : q) - (k < 0 ? 0 : Math.sin(q * Math.PI) * 26) + 3, z = form === 'chorus' ? 15 : clamp(bw * .62, 19, 27);
+      const px = lerp(mid(c), mid(n), k < 0 ? 0 : q), py = lerp(y(p.notes[c]), y(p.notes[n]), k < 0 ? 0 : q) - (k < 0 ? 0 : Math.sin(q * Math.PI) * 16) + 3, z = size;
       const inside = k >= 0 && k < list.length && b < all;
       if (px > 0 && px < w) mascotLight(g, clamp(px, z * 1.15, w - z * 1.15), py, z, p.who, inside ? player.level() : 0, t + v, live && !reduced.matches ? Math.sin(b * Math.PI) * .1 : 0);
     }
   });
 }
-// 深色背景上给绿豆加一圈浅色的边
+// 绿豆会压在格子上，加一圈白边才看得清
 function mascotLight(g, x, y, z, who, mouth, t, tilt) {
-  const k = { child: .74, giant: 1.3, uncle: 1.06 }[who] || 1;
+  const k = { child: .74, uncle: 1.06 }[who] || 1;
   g.fillStyle = PALE; g.beginPath(); g.ellipse(x, y - z * k * .8, z * k * 1.1, z * k * .9, 0, 0, 7); g.fill();
   mascot(g, x, y, z, who, { mouth, t, tilt });
 }
 function drawRap(g, w, h, beat, t, live) {
   $('songPages').hidden = true;
-  const n = Math.max(4, lines.length), gap = 10, rh = Math.min(74, (h - 36 - gap * (n - 1)) / n), y0 = (h - (rh * n + gap * (n - 1))) / 2 + 8, cw = w / 16, st = live ? beat * 4 : -1;
-  for (let r = 0; r < n; r++) for (let c = 0; c < 16; c++) box(g, c * cw + 1.5, y0 + r * (rh + gap), cw - 3, rh, 5, live && Math.floor(st) === r * 16 + c ? '#476628' : c % 4 ? '#22370F' : CELL);
+  // 第一行上面要留出绿豆站的地方
+  const n = Math.max(4, lines.length), gap = 8, cw = w / 16, size = clamp(cw * .5, 14, 22), y0 = size * 2.5 + 6, rh = (h - y0 - 10 - gap * (n - 1)) / n, st = live ? beat * 4 : -1;
+  for (let r = 0; r < n; r++) for (let c = 0; c < 16; c++) box(g, c * cw + 1.5, y0 + r * (rh + gap), cw - 3, rh, 5, live && Math.floor(st) === r * 16 + c ? '#C6D99A' : c % 4 ? '#F3F7E8' : SUB);
   lines.forEach((l, r) => l.forEach(([, name, at], i) => {
     const next = i + 1 < l.length ? l[i + 1][2] : Math.min(16, at + 3), d = st - r * 16 - at, on = live && d >= 0 && d < next - at, z = Math.min(rh * .5, cw * (next - at) * (name.length > 1 ? .4 : .8)), bw = Math.max(cw - 3, (next - at) * cw - 3);
     const up = on && !reduced.matches ? Math.sin(Math.PI * clamp(d / 1.2)) * 6 : 0;
-    box(g, at * cw + 1.5, y0 + r * (rh + gap) - up, bw, rh, 7, on ? LEAF : live && d >= 0 ? MID : '#3F5C24');
-    text(g, name, at * cw + bw / 2, y0 + r * (rh + gap) + rh / 2 + z * .36 - up, z, on || live && d >= 0 ? INK : PALE, 700);
+    box(g, at * cw + 1.5, y0 + r * (rh + gap) - up, bw, rh, 7, on ? DEEP : live && d >= 0 ? MID : CELL);
+    text(g, name, at * cw + bw / 2, y0 + r * (rh + gap) + rh / 2 + z * .36 - up, z, on ? PALE : INK, 700);
   }));
   if (!live) return;
   const r = clamp(Math.floor(st / 16), 0, n - 1), c = clamp(st - r * 16, 0, 15.4), bob = reduced.matches ? 0 : Math.abs(Math.sin(st / 4 * Math.PI)) * 7;
-  mascotLight(g, (c + .5) * cw, y0 + r * (rh + gap) + 4 - bob, clamp(cw * .5, 14, 24), singer, player.level(), t, reduced.matches ? 0 : Math.sin(st / 4 * Math.PI) * .16);
+  mascotLight(g, (c + .5) * cw, y0 + r * (rh + gap) + 4 - bob, size, singer, player.level(), t, reduced.matches ? 0 : Math.sin(st / 4 * Math.PI) * .16);
 }
 
 /* ---------- 拖动音符 ---------- */

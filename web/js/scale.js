@@ -1,6 +1,6 @@
 // 体积：一粒绿豆和一堆绿豆，以及和其他模型的横向对比
-import { $, onResize, reduced, paintBean } from './bean.js';
-import { MODEL_BYTES } from './engine.js';
+import { $, onResize, reduced, paintBean } from './bean.js?v=7';
+import { MODEL_BYTES } from './engine.js?v=7';
 const PIPER_BYTES = 63200000;
 
 // 第一次滚动到这里时，先落下一粒，再把 Piper 那一堆倒出来

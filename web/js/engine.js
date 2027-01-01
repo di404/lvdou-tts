@@ -114,14 +114,11 @@ export const tts = () => getEngine(TTS);
 export const PLAIN = { pitch: 0, range: 1, tract: 1, speed: 1, cord: 1, air: 1, shake: 0, crowd: 1, place: 'none' };
 export const VOICES = [
   ['lvdou', '绿豆', {}],
-  ['whisper', '悄悄话', { cord: 0, speed: .95 }],
   ['robot', '机器人', { range: 0 }],
   ['child', '小朋友', { pitch: 6.5, tract: 1.2 }],
   ['uncle', '大叔', { pitch: -10, tract: .84 }],
-  ['giant', '巨人', { pitch: -15, tract: .7, speed: .75 }],
   ['elf', '小精灵', { pitch: 12, tract: 1.38, speed: 1.2 }],
   ['drama', '戏精', { pitch: 1, range: 2, speed: .95 }],
-  ['sleepy', '没睡醒', { pitch: -4, range: .45, speed: .65, air: 2.2, tract: .95 }],
   ['cold', '冻僵了', { pitch: 2, shake: 1.6, air: 1.6, speed: .9 }],
   ['crowd', '一群绿豆', { crowd: 12 }],
 ].map(([id, name, v]) => ({ id, name, v: Object.assign({}, PLAIN, v) }));

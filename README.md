@@ -1,28 +1,22 @@
 # 绿豆 TTS
 
-89 KB 的中文语音合成模型，在浏览器里就能离线运行。它是[芝麻 TTS](https://github.com/di404/zhima-tts) 的姊妹项目：芝麻追求极限体积，绿豆先保证音质，再把体积压小。
+一个 89 KB 的中文语音合成模型，可以在浏览器里离线运行。
 
 **[在线体验](https://di404.github.io/lvdou-tts/)**
 
-## 语音模型
+模型文件是 [lvdou-89kb.lvd](models/lvdou-89kb.lvd)。它在 100 句测试文本上的汉字识别错误率是 2.82%，UTMOS 3.38，NISQA v2 4.32，和其他模型的对比见 [eval/README.md](eval/README.md)。
 
-[lvdou-89kb.lvd](models/lvdou-89kb.lvd)，大小 89,163 字节。
+模型的输入是拼音，网页里的汉字转拼音用的是[芝麻 TTS](https://github.com/di404/zhima-tts) 的模型。
 
-在 100 句没有参与训练的文本上，汉字识别错误率是 2.82%，自然度预测得分是 UTMOS 3.38、NISQA v2 4.32。这些都是自动评分，不能代替真人试听。评测方法和其他系统的成绩见 [eval/README.md](eval/README.md)。
-
-语音模型负责把拼音变成声音。汉字转拼音由芝麻 TTS 的 10 KB 模型完成，它能处理多音字、变调、数字、百分数和常见英文缩写。
-
-## 在本地打开网页
+## 本地运行
 
 ```bash
 python3 -m http.server 8137 -d web
 ```
 
-然后访问 http://127.0.0.1:8137 。
+然后打开 http://127.0.0.1:8137 。修改 `src/lvdou.cpp` 后需要运行 `make` 重新编译。
 
-合成程序只用了最基础的 WebAssembly 指令，不需要 SIMD。网页在 Chromium 71、80 和最新版 Chrome 上测试过。
-
-## 在命令行使用
+## 命令行
 
 需要支持 C++20 的编译器：
 
@@ -31,31 +25,11 @@ make lvdou-cli
 ./lvdou-cli models/lvdou-89kb.lvd "zao3 shang4 hao3 _ jin1 tian1 tian1 qi4 zhen1 bu2 cuo4" out.wav
 ```
 
-输入是拼音，数字 1 到 4 表示四声，5 表示轻声，`_` 表示停顿。最后可以再加一个数字调整语速，例如 `1.2`。
-
-## 网页上可以玩什么
-
-- **变声**：十一种现成的声音，也可以自己调音高、语调起伏、嗓门粗细、声带、气流和人数，还能换成电话里、山洞里或大喇叭的效果。调好的声音可以复制成链接发给别人。
-- **唱歌和说唱**：五首曲子加随机旋律，歌词可以改，音符可以上下拖动，支持独唱、合唱和轮唱。
-
-这些声音都由同一个 89 KB 的模型在浏览器里现场合成。
-
-## 修改网页
-
-| 文件 | 内容 |
-|---|---|
-| `web/js/engine.js` | 合成、变声、唱歌、混响等，不依赖页面 |
-| `web/js/songs.js` | 曲谱、歌词和和声 |
-| `web/js/try.js`、`song.js` | 变声和唱歌的界面 |
-| `web/js/bean.js` | 播放、画布工具和会说话的绿豆 |
-
-合成引擎分三步工作：`tts_plan` 决定每个音素的时长，`tts_pitch` 决定音高，`tts_render` 生成波形，并把声带和气流的声音分开输出。每一步的结果都可以在下一步之前修改，上面的玩法都是这样做出来的。改了 `src/lvdou.cpp` 后要运行 `make` 重新编译。
-
-页头的“绿豆”二字由 `scripts/build_wordmark.py` 排出。改动标题文字后，要用 `scripts/build_title_font.sh` 重新生成标题字体。`node scripts/verify_web.mjs` 会检查网页要用的模型和程序能不能正常合成。
+数字 1 到 4 表示四声，5 表示轻声，`_` 表示停顿。最后可以再加一个数字调整语速，例如 `1.2`。
 
 ## 训练
 
-语料使用标贝 BZNSYP，放在 `corpus/`。
+下载标贝 BZNSYP 语料，放到 `corpus/`，然后运行：
 
 ```bash
 uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python torch numpy scipy soundfile pyworld "setuptools<81"
@@ -64,8 +38,6 @@ uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python torch numpy scipy so
 scripts/evaluate.sh runs/名称/last.pt 5 runs/名称/test
 ```
 
-训练到时会自动存档，重新运行同一条命令就会接着训练。结构说明见 [docs/design.md](docs/design.md)，试过的方案和结果见 [docs/experiments.md](docs/experiments.md)。
+训练中断后，重新运行同一条命令可以接着训练。模型结构见 [docs/design.md](docs/design.md)，实验记录见 [docs/experiments.md](docs/experiments.md)。
 
-## 语料
-
-语音模型使用标贝 BZNSYP 语料训练。标贝公开这份语料时限定为非商业用途，商用前请自行确认授权。
+BZNSYP 语料仅限非商业用途，商用前请自行确认授权。

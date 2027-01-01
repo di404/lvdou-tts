@@ -1,5 +1,5 @@
 // 各部分共用的绘图和播放工具，以及会说话的绿豆
-import { SR, clamp } from './engine.js';
+import { SR, clamp } from './engine.js?v=7';
 export { clamp };
 export const $ = (id) => document.getElementById(id);
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -54,8 +54,8 @@ export function paintBean(g, color, hilum = true) {
 
 /* ---------- 会说话的绿豆 ---------- */
 const LOOKS = {
-  lvdou: {}, whisper: { sleepy: .45, hush: 1 }, robot: { robot: 1, color: '#4A5A44' }, child: { size: .74, cheek: 1 }, uncle: { size: 1.06, beard: 1 }, giant: { size: 1.2, brow: 1, color: '#263F13' },
-  elf: { size: .68, ears: 1, color: '#5F8F22' }, drama: { lash: 1, cheek: 1, big: 1 }, sleepy: { sleepy: 1, zzz: 1 }, cold: { color: '#3B7391', scarf: 1, shake: 1 }, crowd: { trio: 1 },
+  lvdou: {}, robot: { robot: 1, color: '#4A5A44' }, child: { size: .74, cheek: 1 }, uncle: { size: 1.06, beard: 1 },
+  elf: { size: .68, ears: 1, color: '#5F8F22' }, drama: { lash: 1, cheek: 1, big: 1 }, cold: { color: '#3B7391', scarf: 1, shake: 1 }, crowd: { trio: 1 },
 };
 // (x, y) 是脚下，s 是半长，mouth 是 0 到 1 的张嘴程度
 export function mascot(g, x, y, s, who = 'lvdou', { mouth = 0, t = 0, look = 0, seed = 0, tilt = 0 } = {}) {
@@ -67,8 +67,8 @@ export function mascot(g, x, y, s, who = 'lvdou', { mouth = 0, t = 0, look = 0, 
   } else one(g, x + (o.shake ? Math.sin(t * 70) * s * .025 : 0), y, s * (o.size || 1), o, mouth, t, look, seed, tilt);
 }
 function one(g, x, y, s, o, mouth, t, look, seed, tilt) {
-  const m = clamp(mouth) * (o.hush ? .5 : o.big ? 1.25 : 1), bl = (t + seed * 1.3) % 3.7, blink = bl < .13 ? Math.abs(bl / .065 - 1) : 1, sleepy = o.sleepy || 0;
-  const eye = Math.min(blink, 1 - .72 * sleepy), sq = 1 + m * .05, light = '#F4FADF';
+  const m = clamp(mouth) * (o.big ? 1.25 : 1), bl = (t + seed * 1.3) % 3.7, blink = bl < .13 ? Math.abs(bl / .065 - 1) : 1;
+  const eye = blink, sq = 1 + m * .05, light = '#F4FADF';
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   g.translate(x, y - s * .8 * sq); g.rotate(tilt); g.scale(1 / Math.sqrt(sq), sq);
   const stroke = (c, w, fn) => { g.strokeStyle = c; g.lineWidth = s * w; g.beginPath(); fn(); g.stroke(); };
@@ -92,16 +92,13 @@ function one(g, x, y, s, o, mouth, t, look, seed, tilt) {
     if (eye > .22) oval(INK, ex + look * s * .07, ey + s * .02, s * .085, s * .11 * Math.min(1, eye * 1.2));
     if (o.lash) stroke(light, .045, () => { for (const k of [.4, .9, 1.4]) { const a = -Math.PI / 2 + d * k; g.moveTo(ex + Math.cos(a) * s * .2, ey + Math.sin(a) * s * .23); g.lineTo(ex + Math.cos(a) * s * .3, ey + Math.sin(a) * s * .34); } });
     if (o.beard) stroke(light, .075, () => { g.moveTo(ex - d * s * .17, ey - s * .27); g.lineTo(ex + d * s * .17, ey - s * .32); });
-    if (o.brow) stroke(light, .11, () => { g.moveTo(ex - d * s * .19, ey - s * .2); g.lineTo(ex + d * s * .2, ey - s * .34); });
     if (o.cheek) oval('rgba(236,140,112,.75)', d * s * .6, s * .16, s * .13, s * .08);
   }
   if (o.robot) { const h = s * (.05 + .2 * m); g.fillStyle = light; g.fillRect(-s * .22, s * .28 - h / 2, s * .44, h); g.fillStyle = o.color; for (let i = 1; i < 4; i++) g.fillRect(-s * .23 + i * s * .11, s * .28 - h / 2, s * .025, h); }
-  else if (m > .07) oval(light, 0, s * .3, s * (.13 + .07 * m) * (1 - .35 * sleepy), s * (.03 + .19 * m));
+  else if (m > .07) oval(light, 0, s * .3, s * (.13 + .07 * m), s * (.03 + .19 * m));
   else stroke(light, .055, () => g.arc(0, s * .19, s * .15, .5, Math.PI - .5));
   if (o.beard) stroke(light, .08, () => { for (const d of [-1, 1]) { g.moveTo(d * s * .04, s * .13); g.quadraticCurveTo(d * s * .18, s * .06, d * s * .32, s * .18); } });
-  if (o.hush && m <= .07) stroke(light, .055, () => { g.moveTo(-s * .09, s * .2); g.lineTo(s * .09, s * .38); g.moveTo(s * .09, s * .2); g.lineTo(-s * .09, s * .38); });
   g.restore();
-  if (o.zzz) for (let i = 0; i < 2; i++) { const p = (t * .35 + i * .5) % 1; g.globalAlpha = Math.sin(p * Math.PI); text(g, 'z', x + s * (.95 + p * .25), y - s * (1.2 + p * .8), s * (.36 + .2 * p), STEM, 700); g.globalAlpha = 1; }
 }
 
 /* ---------- 播放 ---------- */

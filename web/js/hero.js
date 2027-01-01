@@ -1,5 +1,5 @@
 // 页头横幅：“绿豆”两个字用 892 粒绿豆排成
-import { $, onResize, reduced, paintBean } from './bean.js';
+import { $, onResize, reduced, paintBean } from './bean.js?v=7';
 
 export const logo = (() => {
   const canvas = $('logo'), box = $('word'), ctx = canvas.getContext('2d');
@@ -50,7 +50,8 @@ export const logo = (() => {
       paintBean(g, color, i > 3);
       return c;
     });
-    request();
+    // 改尺寸会清空画布，马上重画，缩放时才不会闪
+    cancelAnimationFrame(raf); draw(performance.now());
   }
 
   // 颠绿豆：每粒按抛物线飞起、翻滚，落回原位后再小跳一下。长度以格子为单位，时间以秒为单位。
@@ -132,7 +133,8 @@ export const logo = (() => {
     request();
   });
   for (const type of ['pointerleave', 'pointercancel']) hero.addEventListener(type, () => { mouse.x = mouse.y = -1e4; request(); });
-  onResize(box, resize);
+  // 窗口变宽时文字框不一定变，画布会变，两个都要看
+  onResize(box, resize); onResize(canvas, resize);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; request(); }).observe(hero);
   new IntersectionObserver(([e]) => {
     $('top').classList.toggle('solid', !e.isIntersecting);

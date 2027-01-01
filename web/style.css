@@ -81,7 +81,6 @@ html { scroll-behavior: smooth; scroll-padding-top: 92px; }
 
 /* 输入框压住横幅下沿，打开页面就能看到 */
 main { position: relative; margin-top: -48px; }
-main.rest { margin-top: 0; }
 
 /* 输入框 */
 .editor {
@@ -119,24 +118,34 @@ main.rest { margin-top: 0; }
 .samples button:hover { background: var(--soft); }
 .samples button[aria-pressed="true"] { background: var(--leaf-soft); border-color: var(--leaf); }
 
-/* 左边是文字和波形，右边是声音，一屏就能看全 */
-#try { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; margin-bottom: 80px; }
-.say { display: flex; flex-direction: column; }
-.voice { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #FFFFFF; }
+/* 各块卡片之间的距离一致 */
+main > section + section { margin-top: 32px; }
+/* 声音面板收在输入框里，点“声音”展开 */
+.pickvoice { display: inline-flex; align-items: center; height: 44px; margin-left: auto; padding: 0 12px 0 6px; border: 1px solid var(--line); border-radius: 10px; background: #FFFFFF; font-size: 15px; white-space: nowrap; transition: background-color .15s; }
+.pickvoice:hover { background: var(--soft); }
+.pickvoice[aria-expanded="true"] { background: var(--leaf-soft); border-color: var(--leaf); }
+.pickvoice canvas { flex: none; width: 42px; height: 38px; margin-right: 4px; }
+.pickvoice b { font-weight: 600; }
+.pickvoice svg { flex: none; width: 14px; height: 14px; margin-left: 8px; transition: transform .2s; }
+.pickvoice[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* 右边选声音和说话的地方，正好在展开按钮下面；左边调参数 */
+.voice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 4px 12px 0; padding: 14px 0 12px; border-top: 1px solid var(--line); }
+.who { grid-column: 2; display: flex; flex-direction: column; }
+.who .faces { flex: 1; }
 
 /* 拼音、波形 */
-.viz { display: flex; flex: 1; flex-direction: column; margin-top: 14px; padding: 16px 20px 14px; border-radius: 14px; background: var(--leaf-soft); }
+.viz { margin-top: 14px; padding: 16px 20px 14px; border-radius: 14px; background: var(--leaf-soft); }
 #readingOut { display: flex; flex-wrap: wrap; gap: 8px 4px; margin: 0 -4px; min-height: 46px; max-height: 94px; overflow-y: auto; }
 .syl { position: relative; padding: 0 4px; border-radius: 8px; display: grid; justify-items: center; font-size: 16px; line-height: 1.4; }
 .syl svg { width: 27px; height: 18px; fill: none; stroke: var(--stem); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .syl.on { background: var(--leaf); }
 .pause { width: 6px; }
 
-.field { position: relative; flex: 1; min-height: 170px; margin-top: 8px; }
+.field { position: relative; height: 210px; margin-top: 8px; }
 #wave { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
 .caption .acts { flex: none; flex-wrap: nowrap; margin-top: 0; margin-bottom: 0; }
 .caption .acts > * { margin-bottom: 0; }
-.caption { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+.caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .caption p + p { margin-top: 2px; }
 .caption p:empty { display: none; }
 
@@ -154,7 +163,7 @@ main.rest { margin-top: 0; }
 .pills { display: flex; flex-wrap: wrap; margin: 0 -8px -8px 0; }
 .pills button { height: 38px; margin: 0 8px 8px 0; padding: 0 15px; border: 1px solid var(--line); border-radius: 19px; background: #FFFFFF; font-size: 15px; white-space: nowrap; transition: background-color .15s; }
 .pills button:hover { background: var(--soft); }
-.pills button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+.pills button[aria-pressed="true"] { background: var(--leaf); border-color: var(--ink); font-weight: 600; }
 .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--soft); }
 .seg button { height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; white-space: nowrap; }
 .seg button:hover { color: var(--ink); }
@@ -172,65 +181,58 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bo
 .face:hover { background: #E4EDCB; }
 .face[aria-pressed="true"] { background: var(--leaf); border-color: var(--ink); font-weight: 600; }
 .face canvas { display: block; width: 100%; height: 60px; }
-.knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-top: 16px; }
+.knobs { grid-row: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: space-around; gap: 6px 28px; padding: 14px 18px; border-radius: 12px; background: var(--soft); }
 .knob { display: grid; grid-template-columns: 1fr auto; font-size: 14px; white-space: nowrap; }
 .knob output { font: 500 14px/1.6 var(--num); color: var(--muted); }
 .knob input { grid-column: 1 / -1; }
 .knob.cord input { --c: var(--stem); }
 .knob.air input { --c: #2F7FB2; }
-#place { display: flex; margin-top: 12px; }
+#place { display: flex; margin-top: 10px; }
 #place button { flex: 1; padding: 0 4px; }
 
-.headline + * { margin-top: 24px; }
+.headline + * { margin-top: 14px; }
 .acts { display: flex; flex-wrap: wrap; margin: 16px -10px -10px 0; }
 .acts > * { margin: 0 10px 10px 0; }
 
 /* 唱歌 */
-.band { padding: 80px 0 88px; }
-.band .inner { width: calc(100% - 40px); max-width: 960px; margin: 0 auto; }
-.night { background: #1B2C0F; color: #F1F6E4; }
-.night .headline { display: flex; align-items: center; justify-content: space-between; }
-.night .seg { background: #2C4419; }
-.night .seg button { color: #BFD08F; }
-.night .seg button:hover { color: #FFFFFF; }
-.night .seg button[aria-pressed="true"] { background: var(--leaf); color: var(--ink); box-shadow: none; }
-.night .pills button { background: none; border-color: #4C6B2B; color: #DCEBB4; }
-.night .pills button:hover { background: #2C4419; }
-.night .pills button[aria-pressed="true"] { background: var(--leaf); border-color: var(--leaf); color: var(--ink); }
-.night .go { background: var(--leaf); color: var(--ink); }
-.night .go:hover:not(:disabled) { background: #CBE583; }
-.night .go svg { color: var(--ink); }
-.night .plain { background: none; border-color: #4C6B2B; color: #DCEBB4; }
-.night .plain:hover:not(:disabled) { background: #2C4419; }
-.night :focus-visible { outline-color: var(--leaf); }
-#songCanvas { display: block; width: 100%; height: 400px; height: clamp(240px, 44vh, 400px); margin-top: 12px; -webkit-user-select: none; user-select: none; }
-#songText { display: block; width: 100%; min-height: 56px; margin-top: 12px; padding: 13px 16px; border: 1px solid #4C6B2B; border-radius: 12px; background: #24380F; color: #F1F6E4; font-size: 18px; line-height: 1.6; resize: none; outline: none; overflow: hidden; }
-#songText:focus { border-color: var(--leaf); }
-.console { display: flex; flex-wrap: wrap; align-items: center; margin: 16px -16px -12px 0; }
+.song { padding: 24px 28px; border-radius: 14px; background: var(--leaf-soft); }
+.song .headline { display: flex; align-items: center; }
+/* “唱歌”和“说唱”是标题的一部分，点一下就切换 */
+.switch { display: flex; margin-left: 12px; padding: 4px; border: 2px solid var(--ink); border-radius: 14px; background: #FFFFFF; }
+.switch button { height: 48px; padding: 0 20px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 700 28px/1 var(--title); white-space: nowrap; transition: background-color .15s; }
+.switch button:hover { color: var(--ink); background: var(--soft); }
+.switch button[aria-pressed="true"] { background: var(--leaf); color: var(--ink); }
+.song .seg { background: #E2EAD0; }
+.lyric { display: flex; align-items: flex-end; margin-top: 10px; }
+.lyric .acts { flex: none; flex-wrap: nowrap; margin: 0; }
+.lyric .acts > * { height: 50px; margin: 0 0 0 10px; }
+.score { margin-top: 12px; padding: 0 14px; border-radius: 12px; background: #FFFFFF; }
+#songCanvas { display: block; width: 100%; height: 280px; -webkit-user-select: none; user-select: none; }
+#songText { display: block; flex: 1; width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; background: #FFFFFF; font-size: 18px; line-height: 1.6; resize: none; outline: none; overflow: hidden; }
+#songText:focus { box-shadow: 0 0 0 4px #DCECB4; }
+.console { display: flex; flex-wrap: wrap; align-items: center; margin: 12px -16px -12px 0; }
 .console > * { margin: 0 16px 12px 0; }
-.tempo { display: flex; align-items: center; flex: 1; min-width: 200px; font-size: 15px; color: #DCEBB4; }
-.tempo input { flex: 1; margin-left: 12px; --c: var(--leaf); }
-.tempo input::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--c) var(--p), #47622B var(--p)); }
-.tempo input::-moz-range-track { background: linear-gradient(to right, var(--c) var(--p), #47622B var(--p)); }
+.tempo { display: flex; align-items: center; flex: 1; min-width: 200px; font-size: 15px; }
+.tempo input { flex: 1; margin-left: 12px; }
 .tempo output { width: 2.2em; margin-left: 12px; text-align: right; font-family: var(--num); }
 .check { position: relative; display: inline-flex; align-items: center; height: 44px; font-size: 15px; cursor: pointer; }
 .check input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .check span { position: relative; padding-left: 56px; }
-.check span::before { content: ""; position: absolute; top: 50%; left: 0; width: 46px; height: 26px; margin-top: -13px; border-radius: 13px; background: #47622B; transition: background-color .15s; }
+.check span::before { content: ""; position: absolute; top: 50%; left: 0; width: 46px; height: 26px; margin-top: -13px; border-radius: 13px; background: #C3CCB4; transition: background-color .15s; }
 .check span::after { content: ""; position: absolute; top: 50%; left: 3px; width: 20px; height: 20px; margin-top: -10px; border-radius: 10px; background: #FFFFFF; transition: transform .15s; }
-.check input:checked + span::before { background: var(--leaf); }
-.check input:checked + span::after { background: var(--ink); transform: translateX(20px); }
+.check input:checked + span::before { background: var(--ink); }
+.check input:checked + span::after { background: var(--leaf); transform: translateX(20px); }
 
 /* 体积：左边一粒，右边一堆，每粒都是 89 KB */
 .keep { display: inline-block; }
-.scale { margin: 0; padding: 36px; border-radius: 14px; background: var(--leaf); }
+.scale { padding: 36px; border-radius: 14px; background: var(--leaf); }
 .pile { position: relative; height: 300px; margin-top: 8px; border-bottom: 2px solid var(--ink); }
 .pile canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .piled { display: grid; grid-template-columns: 26% 1fr; margin-top: 14px; text-align: center; }
 .piled b { display: block; font: 700 36px/1.2 var(--num); }
 
 /* 横向对比，长度按真实体积 */
-.chart { margin: 72px 0 64px; }
+main > .chart { margin: 64px 0; }
 .chart ul { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 14px; }
 .chart li { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: center; gap: 12px; }
 .chart div { display: flex; align-items: center; gap: 10px; }
@@ -273,15 +275,27 @@ footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--m
   #nameBtn { position: relative; padding: 0 14px; font-size: 15px; }
   .pills.slide { flex-wrap: nowrap; margin-left: -16px; margin-right: -16px; padding: 0 8px 0 16px; overflow-x: auto; scrollbar-width: none; }
   .pills.slide button { flex: none; }
-  .band { padding: 56px 0 64px; }
-  .band .inner { width: calc(100% - 32px); }
-  #songCanvas { width: calc(100% + 32px); margin-left: -16px; }
+  main > section + section { margin-top: 24px; }
+  .song { padding: 16px; }
+  .song .seg button { height: 32px; }
+  .switch { margin-left: 8px; padding: 3px; border-radius: 12px; }
+  .switch button { height: 40px; padding: 0 14px; font-size: 23px; }
+  .lyric { display: block; }
+  .lyric .acts { margin-top: 10px; }
+  .lyric .acts > * { flex: 1; height: 44px; }
+  .lyric .acts > * + * { margin-left: 10px; }
+  .lyric .acts > :first-child { margin-left: 0; }
+  #songText { font-size: 16px; }
+  .console { margin-top: 10px; margin-bottom: -8px; }
+  .console > * { margin-bottom: 8px; }
+  .score { margin-left: -8px; margin-right: -8px; padding: 0 6px; }
+  #songCanvas { height: 224px; }
   .console .seg { display: flex; width: 100%; }
   .console .seg button { flex: 1; padding: 0 4px; }
-  .scale { margin: 0; padding: 24px 20px; }
+  .scale { padding: 24px 20px; }
   .pile { height: 200px; }
   .piled b { font-size: 28px; }
-  .chart { margin: 56px 0 48px; }
+  main > .chart { margin: 48px 0; }
   .chart li { grid-template-columns: 6.4em minmax(0, 1fr); font-size: 15px; gap: 8px; }
   .chart i { height: 22px; }
   .chart b { font-size: 16px; }
@@ -293,50 +307,59 @@ footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--m
   .word { width: 46%; }
 }
 
-/* 手机竖屏和横屏：每一块都压矮，选声音、调旋钮时还能看到波形 */
+/* 手机竖屏和横屏：每一块都压矮，一屏放得下 */
 @media (max-width: 699px), (max-height: 500px) {
-  #try { gap: 12px; margin-bottom: 56px; }
   #inputText { min-height: 54px; padding: 12px 14px 4px; font-size: 18px; }
   .bar { flex-wrap: nowrap; padding: 6px 8px 8px; }
-  .g2p span { padding: 0 10px; font-size: 13px; }
-  #speakBtn { flex: 1; min-width: 0; max-width: 180px; padding: 0 12px; }
+  .g2p span { padding: 0 10px; font-size: 14px; }
+  .pickvoice { padding: 0 9px 0 3px; }
+  .pickvoice .lead { display: none; }
+  .pickvoice canvas { width: 36px; margin-right: 2px; }
+  .pickvoice svg { margin-left: 4px; }
+  #speakBtn { flex: 1; min-width: 0; max-width: 180px; padding: 0 8px; }
   .samples { flex-wrap: nowrap; margin: 10px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
   .samples::-webkit-scrollbar, #readingOut::-webkit-scrollbar { display: none; }
   .samples button { flex: none; height: 34px; padding: 0 12px; }
   .viz { margin-top: 10px; padding: 10px 12px; }
   #readingOut { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   #readingOut > * { flex: none; }
-  .field { min-height: 92px; margin-top: 2px; }
+  .field { height: 140px; margin-top: 2px; }
   .caption { gap: 10px; margin-top: 4px; font-size: 13px; line-height: 1.4; }
   #sizeText { display: none; }
   .caption .plain { height: 38px; padding: 0 11px; font-size: 14px; }
-  .voice { padding: 0; border: 0; }
-  .faces { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .voice { gap: 10px; margin: 2px 8px 0; padding: 10px 0 8px; }
+  .faces { gap: 6px; }
   .face { padding: 2px 0 4px; border-radius: 10px; font-size: 12px; }
   .face canvas { height: 37px; }
-  .knobs { gap: 2px 20px; margin-top: 10px; }
+  .knobs { gap: 2px 20px; padding: 8px 12px; }
   .knob input { height: 25px; }
   #place { margin-top: 8px; }
 }
-@media (max-width: 699px) and (min-height: 501px), (max-width: 560px) { #try { grid-template-columns: minmax(0, 1fr); } }
+/* 竖屏放不下左右两块，改成上下 */
+@media (max-width: 699px) and (min-height: 501px), (max-width: 560px) {
+  .voice { grid-template-columns: minmax(0, 1fr); }
+  .who { grid-column: 1; }
+  .knobs { grid-row: 2; }
+}
 @media (min-width: 561px) and (max-height: 500px) {
   html { scroll-padding-top: 64px; }
   .top .wrap { height: 52px; }
-  #try { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   .samples { margin-left: 0; margin-right: 0; padding: 0; }
-  .field { min-height: 80px; }
+  .field { height: 90px; }
   #try { margin-top: 64px; }
 }
-@media (min-width: 780px) and (max-height: 500px) {
-  #try { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-  .knobs { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 379px) {
+  .face { font-size: 11px; }
+  .bar { gap: 6px; }
+  .g2p span { padding: 0 7px; }
+  .pickvoice { padding-right: 6px; }
 }
-@media (max-width: 349px) { .face { font-size: 11px; } }
 
 /* Chromium 84 之前的弹性布局不支持 gap，用外边距代替 */
 .nogap .brand img, .nogap .chart i, .nogap .chart .ours svg { margin-right: 10px; }
 .nogap #nameBtn svg { margin-right: 8px; }
 .nogap .go span { margin-left: 8px; }
+.nogap .pickvoice { margin-right: 10px; }
 .nogap .samples button { margin: 0 8px 8px 0; }
 .nogap #readingOut > * { margin: 0 4px 0 0; }
 @media (min-width: 561px) {

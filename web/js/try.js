@@ -1,7 +1,7 @@
 // 试听和变声
-import { $, INK, clamp, download, mascot, player, reduced, setPlaying, surface, choices } from './bean.js';
-import { MODEL_BYTES, PLAIN, SR, VOICES, say, syllablesOf, toReading, toneMark, wav } from './engine.js';
-import { seeds } from './wave.js';
+import { $, clamp, download, mascot, player, reduced, setPlaying, surface, choices } from './bean.js?v=7';
+import { MODEL_BYTES, PLAIN, SR, VOICES, say, syllablesOf, toReading, toneMark, wav } from './engine.js?v=7';
+import { seeds } from './wave.js?v=7';
 
 const SAMPLES = [
   ['日常问候', '早上好，今天天气真不错。'],
@@ -122,9 +122,8 @@ async function retune(final) {
 
 /* ---------- 角色 ---------- */
 const faces = (() => {
-  const all = VOICES.concat([{ id: 'dice', name: '随机' }]), el = $('faces'), list = [];
-  let spin = 0;
-  for (const v of all) {
+  const el = $('faces'), list = [];
+  for (const v of VOICES) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'face'; b.dataset.id = v.id;
     b.innerHTML = '<canvas aria-hidden="true"></canvas><span></span>';
@@ -133,30 +132,25 @@ const faces = (() => {
     el.append(b);
     const s = surface(b.firstChild, (g, w, h, now) => {
       const on = face === v.id, t = now / 1000, talk = on && player.owns(job);
-      if (v.id === 'dice') return dice(g, w, h, now);
       mascot(g, w / 2, h - 3, Math.min(w * .3, h * .35), v.id, { mouth: talk ? player.level() : 0, t: talk || on && !reduced.matches ? t : 1 });
       return on && !reduced.matches || talk;
     });
     list.push(s);
   }
-  function dice(g, w, h, now) {
-    const p = clamp((now - spin) / 450), s = h * .27;
-    g.translate(w / 2, h * .55); g.rotate(reduced.matches ? .16 : .16 + (1 - Math.pow(1 - p, 3)) * Math.PI * 2);
-    g.fillStyle = INK; g.beginPath(); g.rect(-s, -s, s * 2, s * 2); g.lineJoin = 'round'; g.lineWidth = s * .4; g.strokeStyle = INK; g.fill(); g.stroke();
-    g.fillStyle = '#B9D86C';
-    for (const [x, y] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) { g.beginPath(); g.ellipse(x * s * .62, y * s * .62, s * .24, s * .18, .5, 0, 7); g.fill(); }
-    return p < 1 && !reduced.matches;
-  }
-  const mark = () => { for (const b of el.children) b.setAttribute('aria-pressed', String(b.dataset.id === face)); };
+  // 收起时也能看到现在是谁在说话
+  list.push(surface($('voiceFace'), (g, w, h, now) => {
+    const talk = player.owns(job);
+    mascot(g, w / 2, h - 2, Math.min(h * .36, w * .34), face || 'lvdou', { mouth: talk ? player.level() : 0, t: talk || !reduced.matches ? now / 1000 : 1 });
+    return talk || !reduced.matches;
+  }));
+  const mark = () => {
+    for (const b of el.children) b.setAttribute('aria-pressed', String(b.dataset.id === face));
+    const now = VOICES.find((v) => v.id === face);
+    $('voiceName').textContent = now ? now.name : '自己调的';
+  };
   function pick(id) {
     const place = voice.place;
-    if (id === 'dice') {
-      const r = (a, b, k = 1) => a + (b - a) * Math.pow(Math.random(), k), up = r(-1, 1);
-      spin = performance.now();
-      voice = Object.assign({}, PLAIN, { pitch: Math.round(up * 26) / 2, tract: Math.round(Math.pow(1.4, clamp(up + r(-.4, .4), -1, 1)) * 100) / 100, range: Math.round(r(0, 2.4) * 20) / 20, speed: Math.round(r(.7, 1.5) * 20) / 20,
-        cord: Math.random() < .15 ? 0 : 1, air: Math.round(r(.4, 3, 2) * 10) / 10, shake: Math.random() < .25 ? Math.round(r(.5, 3) * 10) / 10 : 0, crowd: Math.random() < .15 ? 6 : 1 });
-      face = 'dice';
-    } else { voice = Object.assign({}, VOICES.find((v) => v.id === id).v); face = id; }
+    voice = Object.assign({}, VOICES.find((v) => v.id === id).v); face = id;
     voice.place = place;
     mark(); showKnobs(); request();
     if (ready) play();
@@ -165,6 +159,10 @@ const faces = (() => {
   mark();
   return { request, mark };
 })();
+
+const showPanel = (open) => { $('voicePanel').hidden = !open; $('voiceBtn').setAttribute('aria-expanded', String(open)); };
+$('voiceBtn').onclick = () => showPanel($('voicePanel').hidden);
+document.querySelector('.top a[href="#try"]').addEventListener('click', () => showPanel(true));
 
 const knobs = {};
 for (const [key, name, a, b, step, show] of KNOBS) {

@@ -5,6 +5,10 @@ import { SR, FPS, LEAD, MODEL_BYTES, PLAIN, VOICES, degree, rap, say, setReader,
 import { SONGS, harmony, randomSong } from '../web/js/songs.js';
 process.chdir(new URL('..', import.meta.url).pathname.split('/').map(decodeURIComponent).join('/'));
 
+// 网页脚本和样式的版本号要一起改，否则浏览器会把缓存里的旧文件和新文件混着用，或者把同一个模块加载两遍
+const refs = [...fs.readdirSync('web/js').map((f) => `web/js/${f}`), 'web/index.html'].flatMap((f) => fs.readFileSync(f, 'utf8').match(/\.\/(?:js\/)?\w+\.(?:js|css)(?:\?v=\d+)?(?=['"])/g) || []);
+assert.equal(new Set(refs.map((r) => r.split('?')[1])).size, 1, `脚本和样式的版本号不一致：${refs}`);
+
 assert(fs.readFileSync('models/lvdou-89kb.lvd').equals(fs.readFileSync('web/models/lvdou.lvd')), '两份模型不一致');
 assert.equal(MODEL_BYTES, fs.statSync('web/models/lvdou.lvd').size, '网页里写的模型大小不对');
 for (const f of ['lvdou.wasm', 'g2p.wasm']) assert.equal(WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync(`web/${f}`))).length, 0, `${f} 不应有导入`);

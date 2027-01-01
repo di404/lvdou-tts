@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#B9D86C">
 <link rel="icon" type="image/svg+xml" href="./logo.svg">
 <link rel="preload" href="./fonts/title.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=7">
 </head>
 <body>
 <script>
@@ -47,53 +47,52 @@
 
 <main>
   <section id="try" aria-label="试听和变声">
-    <div class="say">
-      <div class="editor">
-        <textarea id="inputText" rows="1" spellcheck="false" aria-label="要朗读的文字" placeholder="输入想听的中文">早上好，今天天气真不错。</textarea>
-        <div class="bar">
-          <div class="g2p" id="g2pGroup" role="radiogroup" aria-label="输入方式">
-            <label><input type="radio" name="g2p" value="hanzi" checked><span>输入汉字</span></label>
-            <label><input type="radio" name="g2p" value="off"><span>输入拼音</span></label>
-          </div>
-          <button type="button" class="go" id="speakBtn" aria-keyshortcuts="Control+Enter Meta+Enter" disabled><svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 4 15.8Z"/></svg><svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/></svg><span>播放</span></button>
+    <div class="editor">
+      <textarea id="inputText" rows="1" spellcheck="false" aria-label="要朗读的文字" placeholder="输入想听的中文">早上好，今天天气真不错。</textarea>
+      <div class="bar">
+        <div class="g2p" id="g2pGroup" role="radiogroup" aria-label="输入方式">
+          <label><input type="radio" name="g2p" value="hanzi" checked><span>汉字</span></label>
+          <label><input type="radio" name="g2p" value="off"><span>拼音</span></label>
         </div>
+        <button type="button" class="pickvoice" id="voiceBtn" aria-expanded="false" aria-controls="voicePanel"><canvas id="voiceFace" aria-hidden="true"></canvas><span class="lead">声音：</span><b id="voiceName">绿豆</b><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>
+        <button type="button" class="go" id="speakBtn" aria-keyshortcuts="Control+Enter Meta+Enter" disabled><svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 4 15.8Z"/></svg><svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/></svg><span>播放</span></button>
       </div>
-      <div class="samples" id="samples" role="group" aria-label="示例文字"></div>
-      <div class="viz">
-        <div id="readingOut" aria-label="拼音"></div>
-        <div class="field"><canvas id="wave" role="img" aria-label="由绿豆排成的语音波形"></canvas></div>
-        <div class="caption">
-          <div><p id="perfText" role="status">正在加载语音模型…</p><p id="sizeText"></p></div>
-          <div class="acts"><button type="button" class="plain" id="shareBtn">分享链接</button><button type="button" class="plain" id="dlBtn" disabled>下载 WAV</button></div>
+      <div class="voice" id="voicePanel" hidden>
+        <div class="who">
+          <div class="faces" id="faces" role="group" aria-label="声音"></div>
+          <div class="seg" id="place" role="group" aria-label="说话的地方"></div>
         </div>
+        <div class="knobs" id="knobs"></div>
       </div>
     </div>
-    <div class="voice">
-      <div class="faces" id="faces" role="group" aria-label="声音"></div>
-      <div class="knobs" id="knobs"></div>
-      <div class="seg" id="place" role="group" aria-label="说话的地方"></div>
+    <div class="samples" id="samples" role="group" aria-label="示例文字"></div>
+    <div class="viz">
+      <div id="readingOut" aria-label="拼音"></div>
+      <div class="field"><canvas id="wave" role="img" aria-label="由绿豆排成的语音波形"></canvas></div>
+      <div class="caption">
+        <div><p id="perfText" role="status">正在加载语音模型…</p><p id="sizeText"></p></div>
+        <div class="acts"><button type="button" class="plain" id="shareBtn">分享链接</button><button type="button" class="plain" id="dlBtn" disabled>下载 WAV</button></div>
+      </div>
     </div>
   </section>
-</main>
 
-<section class="band night" id="song">
-  <div class="inner">
-    <div class="headline"><h2>它还会唱歌</h2><div class="seg" id="songKind" role="group" aria-label="唱法"></div></div>
+  <section class="song" id="song">
+    <div class="headline"><h2>它还会</h2><div class="switch" id="songKind" role="group" aria-label="唱法"></div></div>
     <div class="pills slide" id="songList" role="group" aria-label="曲子"></div>
-    <canvas id="songCanvas" role="img" aria-label="乐谱，音符可以上下拖动"></canvas>
+    <div class="score"><canvas id="songCanvas" role="img" aria-label="乐谱，音符可以上下拖动"></canvas></div>
     <div class="seg" id="songPages" role="group" aria-label="乐谱页" hidden></div>
-    <textarea id="songText" rows="1" spellcheck="false" maxlength="240"></textarea>
+    <div class="lyric">
+      <textarea id="songText" rows="1" spellcheck="false" maxlength="240"></textarea>
+      <div class="acts"><button type="button" class="go" id="songPlay" disabled><svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 4 15.8Z"/></svg><svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/></svg><span>播放</span></button><button type="button" class="plain" id="songSave" disabled>下载 WAV</button></div>
+    </div>
     <div class="console">
       <div class="seg" id="songSinger" role="group" aria-label="歌手"></div>
       <div class="seg" id="songForm" role="group" aria-label="演唱形式"></div>
       <label class="check"><input type="checkbox" id="songBand" checked><span>伴奏</span></label>
       <label class="tempo"><span>速度</span><input type="range" id="songBpm" min="60" max="200" step="1" aria-label="每分钟拍数"><output id="songBpmText"></output></label>
     </div>
-    <div class="acts"><button type="button" class="go" id="songPlay" disabled><svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 4 15.8Z"/></svg><svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/></svg><span>播放</span></button><button type="button" class="plain" id="songSave" disabled>下载 WAV</button></div>
-  </div>
-</section>
+  </section>
 
-<main class="rest">
   <section class="scale" id="scale">
     <h2><span class="keep">如果绿豆 TTS 是一粒绿豆，</span><span class="keep">Piper 就有这么一堆</span></h2>
     <div class="pile"><canvas id="pile" role="img" aria-label="左边是一粒绿豆，右边是按同样比例画的一堆绿豆，约 700 粒"></canvas></div>
@@ -116,6 +115,6 @@
   <p>语音合成全部在你的浏览器里完成，使用标贝 BZNSYP 语料训练。</p>
 </footer>
 
-<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/main.js?v=7"></script>
 </body>
 </html>
