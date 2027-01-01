@@ -1,5 +1,5 @@
 // 各部分共用的绘图和播放工具，以及会说话的绿豆
-import { SR, clamp } from './engine.js?v=8';
+import { SR, clamp, wav } from './engine.js?v=8';
 export { clamp };
 export const $ = (id) => document.getElementById(id);
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -102,60 +102,49 @@ function one(g, x, y, s, o, mouth, t, look, seed, tilt) {
 }
 
 /* ---------- 播放 ---------- */
-// 整页同一时刻只播一段声音。begin 必须在点击事件里同步调用，否则 Safari 不允许出声
+// 整页同一时刻只播一段声音，用一个 <audio> 播放。不用 AudioContext，是因为 Safari 里同一网页的所有 AudioContext
+// 共用一个系统输出，切走再回来或者耳机断开以后它可能再也不出声，新建上下文、刷新页面都换不掉（WebKit 276016、276687、281566）。
+// begin 必须在点击事件里同步调用，否则 Safari 不允许出声
 export const player = (() => {
-  let audio = null, source = null, job = null, env = [], start = 0, length = 0;
-  const cut = () => { if (source) { source.onended = null; try { source.stop(); } catch (_) { /* 已经停了 */ } source.disconnect(); source = null; } };
-  // 离开页面一段时间后，Safari 的 AudioContext 可能再也不出声，状态却仍是 running（WebKit 276016、276687、281566）。
-  // 从外面看不出它坏了，所以只要离开过，或者它的时钟停过，就换一个新的。
-  let away = false, seen = null;
-  const stuck = () => audio.state !== 'running' || !!seen && (performance.now() - seen[0]) / 1000 - (audio.currentTime - seen[1]) > .5;
-  function open() {
-    if (audio && (away || stuck())) { audio.close().catch(() => {}); audio = null; }
-    away = false;
-    if (!audio) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      try { audio = new AC({ sampleRate: SR }); } catch (_) { audio = new AC(); }
-    }
-    if (audio.state !== 'running') audio.resume().catch(() => {});
-    seen = null;
-    const mine = audio;
-    setTimeout(() => { if (audio === mine && mine.state === 'running') seen = [performance.now(), mine.currentTime]; }, 500);
+  const el = new Audio(), silence = URL.createObjectURL(wav(new Float32Array(SR / 20)));
+  let on = false, url = '', job = null, env = [], from = 0, length = 0, unlocked = false;
+  // 在点击的那一刻先放一小段空白，浏览器就允许这个元素以后随时出声。拖完滑块或音符才播放时也靠它
+  function unlock() {
+    if (unlocked || on) return;
+    el.src = silence;
+    el.play().then(() => { unlocked = true; }, () => {});
   }
-  const leave = () => { away = true; };
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) leave();
-    // 回来时声音已经被系统掐断，就结束这一段，按钮恢复成“播放”
-    else if (source && audio.state !== 'running') stop();
-  });
-  addEventListener('pagehide', leave); addEventListener('blur', leave);
-  // 拖完旋钮时浏览器不一定还允许出声，所以在按下的那一刻就换好
-  for (const type of ['mousedown', 'touchend', 'keydown']) addEventListener(type, () => { if (audio && away && !job) open(); }, true);
-  function stop() { cut(); const j = job; job = null; if (j && j.onstop) j.onstop(); }
-  // 从 from（0 到 1）开始放 pcm，放完后调用 onstop
-  function start_(pcm, from) {
-    cut();
-    const buf = audio.createBuffer(1, pcm.length, SR);
-    buf.copyToChannel(pcm, 0);
-    source = audio.createBufferSource();
-    source.buffer = buf; source.connect(audio.destination); source.onended = stop;
-    length = buf.duration; start = audio.currentTime - from * length;
-    source.start(0, from * length);
+  for (const type of ['mousedown', 'touchend', 'keydown']) addEventListener(type, unlock, true);
+  function stop() { if (on) { on = false; el.pause(); } const j = job; job = null; if (j && j.onstop) j.onstop(); }
+  el.onended = () => { if (on) stop(); };
+  // 被系统或媒体键暂停时也算停止，按钮恢复成“播放”
+  el.onpause = () => { if (on && el.paused && !el.ended) stop(); };
+  // 从 at（0 到 1）开始放 pcm，放完后调用 onstop。真正出声时 Promise 才完成
+  function start(mine, pcm, at) {
+    const skip = Math.min(pcm.length - 1, Math.floor(at * pcm.length)), old = url;
+    url = URL.createObjectURL(wav(pcm.subarray(skip)));
+    from = skip / SR; length = pcm.length / SR; on = true;
     env = [];
     for (let i = 0; i < pcm.length; i += 480) { let s = 0; for (let j = i; j < Math.min(pcm.length, i + 480); j += 2) s += pcm[j] * pcm[j]; env.push(Math.sqrt(s / 240)); }
+    el.src = url;
+    if (old) URL.revokeObjectURL(old);
+    const src = url;
+    // 换成新的一段时，旧的播放请求也会报错，不用管
+    return el.play().then(() => { unlocked = true; }, (e) => { if (job === mine && url === src) { console.error(e); stop(); } });
   }
+  const time = () => (on ? clamp(from + el.currentTime, 0, length) : 0);
   return {
     stop,
     begin(onstop) {
-      stop(); open();
-      const mine = job = { onstop, alive: () => job === mine, play(pcm, from = 0) { if (job === mine) start_(pcm, from); }, cancel() { if (job === mine) stop(); } };
+      stop(); unlock();
+      const mine = job = { onstop, alive: () => job === mine, play: async (pcm, at = 0) => { if (job === mine) await start(mine, pcm, at); }, cancel() { if (job === mine) stop(); } };
       return mine;
     },
     owns: (j) => !!j && job === j,
-    time: () => (source ? clamp(audio.currentTime - start - (audio.outputLatency || 0), 0, length) : 0),
-    at: (sec) => performance.now() + (start + sec + (audio.outputLatency || 0) - audio.currentTime) * 1000,
-    fraction: () => (source ? player.time() / length : 0),
-    level: () => (source ? clamp((env[Math.floor(player.time() * SR / 480)] || 0) * 3.6) : 0),
+    time,
+    at: (sec) => performance.now() + (sec - time()) * 1000,
+    fraction: () => (on ? time() / length : 0),
+    level: () => (on ? clamp((env[Math.floor(time() * SR / 480)] || 0) * 3.6) : 0),
   };
 })();
 export function download(blob, name) {

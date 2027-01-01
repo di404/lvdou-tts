@@ -27,7 +27,8 @@ $('nameBtn').onclick = async () => {
   try {
     const out = await say(await toReading('绿豆'));
     if (!job.alive()) return;
-    job.play(out.pcm);
+    await job.play(out.pcm);
+    if (!job.alive()) return;
     twoOnsets(out.pcm).forEach((at, char) => logo.toss(char, player.at(at)));
   } catch (e) { console.error(e); }
 };
