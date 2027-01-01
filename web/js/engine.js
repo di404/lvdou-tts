@@ -1,8 +1,9 @@
 // 合成引擎：汉字转拼音、合成、变声、按乐谱唱。这个文件不碰页面，scripts/verify_web.mjs 也直接用它。
+import { createG2P } from './g2p.js?v=9';
 export const SR = 24000, HOP = 256, FPS = SR / HOP;
 export const MODEL_BYTES = 89163;
 const TTS = { wasm: './lvdou.wasm?v=2', model: './models/lvdou.lvd', load: 'tts_load' };
-const G2P = { wasm: './g2p.wasm', model: './models/g2p.zg2u', load: 'g2p_load' };
+const G2P = './models/g2p.bin';
 const GAP = Math.round(SR * .18);  // 句与句之间的停顿
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const tick = () => new Promise((r) => setTimeout(r));
@@ -14,7 +15,7 @@ let read = async (url) => {
   return new Uint8Array(await res.arrayBuffer());
 };
 export const setReader = (fn) => { read = fn; };
-const engines = new Map(), enc = new TextEncoder(), dec = new TextDecoder();
+const engines = new Map(), enc = new TextEncoder();
 
 // 装好模型的 WASM 实例，每个只建一次
 function getEngine(spec) {
@@ -32,7 +33,17 @@ function getEngine(spec) {
   }
   return engines.get(spec);
 }
-export const load = () => Promise.all([getEngine(TTS), getEngine(G2P)]);
+export const load = () => Promise.all([getEngine(TTS), getG2P()]);
+
+// 拼音模块只建一次。它没有 WASM，读进数据就能用
+let g2pJob = null;
+function getG2P() {
+  if (!g2pJob) {
+    g2pJob = read(G2P).then(createG2P);
+    g2pJob.catch(() => { g2pJob = null; });
+  }
+  return g2pJob;
+}
 
 function passText(ex, text) {
   ex.wasm_reset();
@@ -46,11 +57,8 @@ function passText(ex, text) {
 // 一句一句地处理，读音里用换行隔开
 export const sentences = (text) => text.match(/[^\n。！？!?]+[。！？!?]*/g) || [];
 export async function toReading(text) {
-  const ex = await getEngine(G2P);
-  return sentences(text).map((s) => {
-    const len = ex.g2p_convert(passText(ex, s));
-    return len > 0 ? dec.decode(new Uint8Array(ex.memory.buffer, ex.g2p_out_ptr(), len)).trim() : '';
-  }).filter((s) => /[a-z]/i.test(s)).join('\n');
+  const g2p = await getG2P();
+  return sentences(text).map((s) => g2p.convert(s)).filter((s) => /[a-z]/i.test(s)).join('\n');
 }
 export const syllablesOf = (reading) => reading.match(/[A-Za-zü:]+[1-5]/g) || [];
 const MARKS = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', 'ü': 'ǖǘǚǜ' };

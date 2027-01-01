@@ -1,6 +1,6 @@
 // 曲子和歌词。旋律都已进入公有领域，歌词是自己写的。
 // line 是一句：[音级, 拍数]，音级 0 是主音，负数是低八度的音。chords 每两拍一个和弦，写根音的音级。
-import { degree } from './engine.js?v=8';
+import { degree } from './engine.js?v=9';
 const L = (deg, beats) => deg.map((d, i) => [d, beats[i]]);
 const q = (n) => new Array(n).fill(1);
 export const SONGS = [

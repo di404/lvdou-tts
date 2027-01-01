@@ -10,8 +10,8 @@
 
 The voice models are trained on DataBaker's BZNSYP (CSMSC) corpus, which is provided for non-commercial use. To the extent of the author's rights, non-commercial use, modification and redistribution of the voice models are permitted, provided that this notice and attribution are retained. Third-party rights and dataset terms remain applicable. This notice does not represent DataBaker's permission for commercial use or redistribution of trained weights. Commercial use requires separate clearance of the relevant rights.
 
-## 拼音模型 / G2P model
+## 拼音表 / G2P table
 
-汉字转拼音模型（`.zg2u`）同样使用了标贝 BZNSYP 的文本与拼音标注，并结合 [pypinyin](https://github.com/mozillazg/python-pinyin) 词典构建。与语音模型适用相同的非商业使用、修改及再分发条件，并保留相关第三方许可和来源声明。
+汉字转拼音用到的 `web/models/g2p.bin` 由 [pypinyin](https://github.com/mozillazg/python-pinyin) 的字典生成，`scripts/build_g2p.py` 可以重新生成，不包含标贝语料的内容。pypinyin 采用 MIT 许可证，使用时请保留它的来源声明。
 
-The G2P model (`.zg2u`) is built using BZNSYP text and pronunciation annotations together with the pypinyin dictionary. It follows the same non-commercial use, modification and redistribution conditions as the voice models, subject to applicable third-party rights and attribution requirements.
+The G2P table (`web/models/g2p.bin`) is generated from the [pypinyin](https://github.com/mozillazg/python-pinyin) dictionary by `scripts/build_g2p.py`. It contains no DataBaker corpus content. pypinyin is distributed under the MIT license; please retain its attribution.

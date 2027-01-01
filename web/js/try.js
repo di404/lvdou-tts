@@ -1,7 +1,7 @@
 // 试听和变声
-import { $, clamp, download, mascot, player, reduced, setPlaying, surface, choices } from './bean.js?v=8';
-import { MODEL_BYTES, PLAIN, SR, VOICES, say, syllablesOf, toReading, toneMark, wav } from './engine.js?v=8';
-import { seeds } from './wave.js?v=8';
+import { $, clamp, download, mascot, player, reduced, setPlaying, surface, choices } from './bean.js?v=9';
+import { MODEL_BYTES, PLAIN, SR, VOICES, say, syllablesOf, toReading, toneMark, wav } from './engine.js?v=9';
+import { seeds } from './wave.js?v=9';
 
 const SAMPLES = [
   ['日常问候', '早上好，今天天气真不错。'],

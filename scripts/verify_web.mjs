@@ -11,7 +11,7 @@ assert.equal(new Set(refs.map((r) => r.split('?')[1])).size, 1, `脚本和样式
 
 assert(fs.readFileSync('models/lvdou-89kb.lvd').equals(fs.readFileSync('web/models/lvdou.lvd')), '两份模型不一致');
 assert.equal(MODEL_BYTES, fs.statSync('web/models/lvdou.lvd').size, '网页里写的模型大小不对');
-for (const f of ['lvdou.wasm', 'g2p.wasm']) assert.equal(WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync(`web/${f}`))).length, 0, `${f} 不应有导入`);
+assert.equal(WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync('web/lvdou.wasm'))).length, 0, 'lvdou.wasm 不应有导入');
 setReader(async (url) => new Uint8Array(fs.readFileSync('web/' + url.split('?')[0])));
 
 function check(pcm, what) {
